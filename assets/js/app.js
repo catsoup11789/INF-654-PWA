@@ -1,7 +1,6 @@
-const OFFLINE_CACHE_NAME = 'the-void-cache-v12';
+(async () => {
+const OFFLINE_CACHE_NAME = 'the-void-cache-v14';
 const OFFLINE_READINESS_MARKER = '__void_offline_readiness__';
-const HISTORY_STORAGE_KEY = 'void-history-entries';
-const HISTORY_SAMPLE_COUNT = 5;
 const statusPills = [...document.querySelectorAll('[data-app-status]')];
 
 function speakFlatMarvin(textString) {
@@ -221,34 +220,41 @@ const initializeOfflineReadiness = async () => {
 
 void initializeOfflineReadiness();
 
-const readHistoryEntries = () => {
-  try {
-    const storedEntries = localStorage.getItem(HISTORY_STORAGE_KEY);
-    if (storedEntries === null) {
-      return [];
-    }
-    const entries = JSON.parse(storedEntries);
-    return Array.isArray(entries) ? entries : null;
-  } catch {
-    return null;
-  }
+const syncNotice = document.createElement('div');
+syncNotice.className = 'sync-notice';
+const showRoutineSyncStatus = document.body.classList.contains('void-controls');
+syncNotice.hidden = !showRoutineSyncStatus;
+syncNotice.setAttribute('role', 'status');
+syncNotice.setAttribute('aria-live', 'polite');
+const syncMessage = document.createElement('span');
+syncMessage.textContent = 'Opening history storage...';
+const syncRetry = document.createElement('button');
+syncRetry.type = 'button';
+syncRetry.textContent = 'Retry sync';
+syncRetry.addEventListener('click', () => void window.VoidHistory.sync());
+syncNotice.append(syncMessage, syncRetry);
+document.querySelector('main')?.prepend(syncNotice);
+const showSyncStatus = (state) => {
+  syncMessage.textContent = state.message;
+  syncNotice.classList.toggle('has-error', state.error);
+  syncNotice.hidden = !showRoutineSyncStatus && !state.error;
 };
+window.addEventListener('voidsyncstatus', (event) => showSyncStatus(event.detail));
 
-const isHistoryCleared = () => {
-  try {
-    return localStorage.getItem('void-history-cleared') === 'true';
-  } catch {
-    return null;
-  }
-};
+// Initialization finishes before history-dependent controls become interactive.
+const storageButtons = [...document.querySelectorAll('.consult-btn, .clear-history, #edit-history, #delete-history')];
+storageButtons.forEach((button) => { button.disabled = true; });
+await window.VoidHistory.ready;
+showSyncStatus(window.VoidHistory.status);
+storageButtons.forEach((button) => { button.disabled = false; });
+const readHistoryEntries = () => window.VoidHistory.list();
 
 const getHistoryCount = () => {
   const entries = readHistoryEntries();
-  const cleared = isHistoryCleared();
-  if (!entries || cleared === null) {
+  if (!entries) {
     return null;
   }
-  return (cleared ? 0 : HISTORY_SAMPLE_COUNT) + entries.length;
+  return entries.length;
 };
 
 const formatEntryTime = (timestamp) => {
@@ -259,19 +265,12 @@ const formatEntryTime = (timestamp) => {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 };
 
-const saveHistoryEntry = (entry) => {
+const saveHistoryEntry = async (entry) => {
   try {
-    const entries = JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) || '[]');
-    if (!Array.isArray(entries)) {
-      return false;
-    }
-
-    entries.unshift(entry);
-    const serializedEntries = JSON.stringify(entries);
-    localStorage.setItem(HISTORY_STORAGE_KEY, serializedEntries);
-    const persistedEntries = JSON.parse(localStorage.getItem(HISTORY_STORAGE_KEY) || '[]');
-    return Array.isArray(persistedEntries) && persistedEntries.some((savedEntry) => savedEntry.id === entry.id);
-  } catch {
+    await window.VoidHistory.create(entry);
+    return true;
+  } catch (error) {
+    showSyncStatus({ message: `Could not save history: ${error.message}`, error: true });
     return false;
   }
 };
@@ -303,17 +302,17 @@ const triggerHapticFeedback = () => {
 };
 const historyPage = document.querySelector('.void-history');
 
-if (historyPage) {
+let selectedRecordId;
+const renderHistory = () => {
+  if (!historyPage) return;
   const historyRead = readHistoryEntries();
   const savedEntries = historyRead || [];
-  const clearedState = isHistoryCleared();
-  const historyCleared = clearedState === true;
-  const historyStorageUnavailable = historyRead === null || clearedState === null;
+  const historyStorageUnavailable = historyRead === null;
   const savedHistoryDay = historyPage.querySelector('#saved-history-day');
   const savedHistoryList = historyPage.querySelector('#saved-history-entries');
   const storageError = historyPage.querySelector('#history-storage-error');
-  const staticDays = [...historyPage.querySelectorAll('.history-day-today, .history-day-yesterday')];
-  const savedHistoryCount = historyCleared ? savedEntries.length : HISTORY_SAMPLE_COUNT + savedEntries.length;
+  const savedHistoryCount = savedEntries.length;
+  savedHistoryList.replaceChildren();
 
   storageError.hidden = !historyStorageUnavailable;
   if (historyStorageUnavailable) {
@@ -321,9 +320,6 @@ if (historyPage) {
   }
 
   savedHistoryDay.hidden = savedEntries.length === 0;
-  staticDays.forEach((day) => {
-    day.hidden = historyCleared;
-  });
 
   savedEntries.forEach((savedEntry, index) => {
     const entry = document.createElement('button');
@@ -331,6 +327,7 @@ if (historyPage) {
     entry.type = 'button';
     entry.setAttribute('aria-pressed', String(index === 0));
     entry.dataset.source = 'local';
+    entry.dataset.id = savedEntry.id;
     entry.dataset.category = savedEntry.category;
     entry.dataset.sequence = savedEntry.sequence;
     entry.dataset.answer = savedEntry.answer;
@@ -384,9 +381,11 @@ if (historyPage) {
   historyPage.querySelector('.log-count').textContent = historyStorageUnavailable
     ? 'History unavailable'
     : `${String(savedHistoryCount).padStart(2, '0')} dilemmas resolved`;
-  historyPage.querySelector('.history-detail').hidden = !historyStorageUnavailable && historyCleared && savedEntries.length === 0;
-  if (!historyStorageUnavailable && historyCleared && savedEntries.length === 0) {
+  historyPage.querySelector('.history-detail').hidden = historyStorageUnavailable || savedEntries.length === 0;
+  if (!historyStorageUnavailable && savedEntries.length === 0) {
     historyPage.querySelector('.end-of-log').textContent = 'No saved decisions. A mercifully short read.';
+  } else {
+    historyPage.querySelector('.end-of-log').textContent = 'End of log. A mercifully short read.';
   }
 
   const entries = [...historyPage.querySelectorAll('.history-entry')].filter((entry) => !entry.closest('[hidden]'));
@@ -401,6 +400,7 @@ if (historyPage) {
   readAloudButton.disabled = readControlSettings().voicePlayback === false;
 
   const selectEntry = (entry) => {
+    selectedRecordId = entry.dataset.id;
     entries.forEach((item) => {
       const isSelected = item === entry;
       item.classList.toggle('is-selected', isSelected);
@@ -432,10 +432,10 @@ if (historyPage) {
   });
 
   if (entries.length) {
-    selectEntry(entries[0]);
+    selectEntry(entries.find((entry) => entry.dataset.id === selectedRecordId) || entries[0]);
   }
 
-  readAloudButton.addEventListener('click', async () => {
+  readAloudButton.onclick = async () => {
     if (readControlSettings().voicePlayback === false) {
       return;
     }
@@ -472,7 +472,54 @@ if (historyPage) {
     } catch {
       historyVoiceFeedback.textContent = VOICE_UNAVAILABLE_MESSAGE;
     }
-  });
+  };
+};
+renderHistory();
+window.addEventListener('voidhistorychange', renderHistory);
+
+if (historyPage) {
+  const editor = historyPage.querySelector('#history-editor');
+  const editFeedback = historyPage.querySelector('#history-edit-feedback');
+  historyPage.querySelector('#edit-history').onclick = () => {
+    const record = readHistoryEntries()?.find((entry) => entry.id === selectedRecordId);
+    if (!record) return;
+    editor.dataset.id = record.id;
+    editor.elements.question.value = record.question;
+    editor.elements.answer.value = record.answer;
+    editor.elements.commentary.value = record.commentary;
+    editor.hidden = false;
+    editor.elements.question.focus();
+  };
+  historyPage.querySelector('#cancel-history-edit').onclick = () => { editor.hidden = true; };
+  editor.onsubmit = async (event) => {
+    event.preventDefault();
+    const button = editor.querySelector('[type="submit"]');
+    button.disabled = true;
+    try {
+      await window.VoidHistory.update(editor.dataset.id, {
+        question: editor.elements.question.value,
+        answer: editor.elements.answer.value,
+        commentary: editor.elements.commentary.value,
+      });
+      editor.hidden = true;
+      editFeedback.textContent = 'Decision updated locally. Cloud sync status is available in Controls.';
+    } catch (error) {
+      editFeedback.textContent = `Could not update decision: ${error.message}`;
+    } finally { button.disabled = false; }
+  };
+  historyPage.querySelector('#delete-history').onclick = async () => {
+    const id = selectedRecordId;
+    if (!id || !window.confirm('Delete this decision locally and from Firebase when connected?')) return;
+    const button = historyPage.querySelector('#delete-history');
+    button.disabled = true;
+    try {
+      await window.VoidHistory.remove(id);
+      editor.hidden = true;
+      editFeedback.textContent = 'Decision deleted locally. Deletion will sync with Firebase.';
+    } catch (error) {
+      editFeedback.textContent = `Could not delete decision: ${error.message}`;
+    } finally { button.disabled = false; }
+  };
 }
 
 const VOICE_UNAVAILABLE_MESSAGE = 'Voice unavailable. The disappointment remains readable.';
@@ -596,10 +643,9 @@ if (homePage) {
     return `${parts.day} ${parts.month.toUpperCase()} ${parts.year} / ${parts.hour}:${parts.minute}`;
   };
 
-  const saveAnswer = (question, verdict, createdAt) => {
+  const saveAnswer = async (question, verdict, createdAt) => {
     const sequence = String(getHistoryCount() + 1).padStart(3, '0');
     const record = {
-      id: `${createdAt.getTime()}-${Math.random().toString(36).slice(2, 9)}`,
       category: verdict.category,
       sequence,
       question,
@@ -608,10 +654,12 @@ if (homePage) {
       createdAt: createdAt.toISOString(),
     };
 
-    return { saved: saveHistoryEntry(record), sequence };
+    return { saved: await saveHistoryEntry(record), sequence };
   };
 
-  const revealAnswer = (question, previousAnswer = '') => {
+  let savingAnswer = false;
+  const revealAnswer = async (question, previousAnswer = '') => {
+    if (savingAnswer) return false;
     const cleanedQuestion = question.trim();
     if (!cleanedQuestion) {
       questionInput.focus();
@@ -620,7 +668,11 @@ if (homePage) {
 
     const verdict = getVerdict(cleanedQuestion, previousAnswer);
     const createdAt = new Date();
-    const savedResult = saveAnswer(cleanedQuestion, verdict, createdAt);
+    savingAnswer = true;
+    submitButton.disabled = true;
+    const savedResult = await saveAnswer(cleanedQuestion, verdict, createdAt);
+    savingAnswer = false;
+    submitButton.disabled = false;
 
     submittedQuestion.textContent = cleanedQuestion;
     verdictCategory.textContent = verdict.category;
@@ -630,7 +682,7 @@ if (homePage) {
     answerTimestamp.textContent = formatAnswerTimestamp(createdAt);
     saveConfirmation.classList.toggle('is-save-failed', !savedResult.saved);
     saveConfirmationText.textContent = savedResult.saved
-      ? 'Saved on this device'
+      ? 'Saved in IndexedDB. See Controls for cloud sync status.'
       : 'Could not save on this device. Your answer is still here.';
     dictationFeedback.textContent = '';
     voiceFeedback.textContent = '';
@@ -1148,6 +1200,7 @@ if (controlPage) {
     : 'Desktop mode';
   updateSensitivity();
   updateHistoryCount();
+  window.addEventListener('voidhistorychange', updateHistoryCount);
   updateHapticStatus();
   updateOfflineRetryVisibility();
   void updatePermissionAudit();
@@ -1292,19 +1345,17 @@ if (controlPage) {
     }
   });
 
-  clearHistoryButton.addEventListener('click', () => {
-    if (!window.confirm('Clear saved questions and decisions from this device?')) {
+  clearHistoryButton.addEventListener('click', async () => {
+    if (!window.confirm('Clear all known questions and decisions locally and from Firebase when connected?')) {
       return;
     }
 
     try {
-      localStorage.removeItem('void-history-entries');
-      localStorage.removeItem('void-history');
-      localStorage.setItem('void-history-cleared', 'true');
+      await window.VoidHistory.clear();
       historyCount.textContent = '0 entries';
-      memoryFeedback.textContent = 'History cleared from this device.';
-    } catch {
-      memoryFeedback.textContent = 'History could not be cleared in this browser.';
+      memoryFeedback.textContent = 'History cleared locally. Deletions will sync with Firebase.';
+    } catch (error) {
+      memoryFeedback.textContent = `History could not be cleared: ${error.message}`;
     }
   });
 }
@@ -1402,4 +1453,11 @@ if (offlinePage) {
     onlineMessage.hidden = event.detail.state !== 'Online';
   });
 }
-
+})().catch((error) => {
+  console.error('Application initialization failed:', error);
+  const message = document.createElement('p');
+  message.className = 'sync-notice has-error';
+  message.setAttribute('role', 'alert');
+  message.textContent = `The app could not initialize: ${error.message} Reload to retry.`;
+  document.querySelector('main')?.prepend(message);
+});
