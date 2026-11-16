@@ -1,13 +1,16 @@
-const CACHE_NAME = 'the-void-cache-v12';
+const CACHE_NAME = 'the-void-cache-v14';
 const READINESS_MARKER = '__void_offline_readiness__';
 const CORE_ASSETS = [
   './index.html',
   './history.html',
+  './about.html',
   './control.html',
   './offline.html',
   './assets/css/materialize.min.css',
   './assets/css/style.css',
   './assets/js/app.js',
+  './assets/js/firebase-config.js',
+  './assets/js/storage.bundle.js',
   './manifest.json',
   './assets/fonts/InstrumentSerif-Regular.ttf',
   './assets/fonts/InstrumentSerif-Italic.ttf',
@@ -164,6 +167,10 @@ self.addEventListener('fetch', (event) => {
   }
 
   const requestUrl = new URL(event.request.url);
+  // Cloud API responses must never be served from the app-shell cache.
+  if (requestUrl.origin !== self.location.origin) {
+    return;
+  }
   if (requestUrl.searchParams.has('__void_connectivity_probe')) {
     event.respondWith(fetch(event.request, { cache: 'no-store' })
       .then((response) => new Response(null, { status: response.ok ? 204 : 503 }))
@@ -211,4 +218,3 @@ self.addEventListener('fetch', (event) => {
     })()
   );
 });
-
