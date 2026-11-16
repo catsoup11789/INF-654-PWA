@@ -4,12 +4,14 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#020307" />
-    <meta name="description" content="The Void history log with sample Marvin decisions." />
+    <meta name="description" content="The Void decision history, saved offline and synchronized with Firebase." />
     <title>The Void | History Log</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/png" href="assets/icons/the-void-icon-192.png" />
     <link rel="stylesheet" href="assets/css/materialize.min.css" />
     <link rel="stylesheet" href="assets/css/style.css" />
+    <script defer src="assets/js/firebase-config.js"></script>
+    <script defer src="assets/js/storage.bundle.js"></script>
     <script defer src="assets/js/app.js"></script>
   </head>
   <body class="void-history">
@@ -69,90 +71,18 @@
         <div class="history-layout">
           <section class="history-log" aria-label="Decision history">
             <div class="log-summary">
-              <span class="log-count">05 dilemmas resolved</span>
+              <span class="log-count">Loading history...</span>
               <span class="storage-status">
                 <img src="assets/images/history-storage.svg" alt="" />
-                <span>On this device</span>
+                <span>IndexedDB + Firebase</span>
               </span>
             </div>
 
             <p class="history-storage-error" id="history-storage-error" role="status" aria-live="polite" hidden></p>
 
             <section class="history-day saved-history-day" id="saved-history-day" aria-labelledby="saved-history-label" hidden>
-              <h2 id="saved-history-label" class="day-label">Saved on this device</h2>
+              <h2 id="saved-history-label" class="day-label">Saved decisions</h2>
               <div class="entry-list" id="saved-history-entries"></div>
-            </section>
-
-            <section class="history-day history-day-today" aria-labelledby="today-label">
-              <h2 id="today-label" class="day-label">Today / 18 Oct 2026</h2>
-              <div class="entry-list">
-                <button class="history-entry is-selected" type="button" aria-pressed="true"
-                  data-category="Food" data-sequence="001" data-answer="Order the pizza."
-                  data-commentary="The heat death of the universe can wait. Apparently, dinner cannot.">
-                  <span class="entry-meta">
-                    <span class="entry-meta-primary"><time datetime="2026-10-18T09:41">09:41</time><span class="meta-separator" aria-hidden="true">·</span><span>Food</span></span>
-                    <span class="entry-latest"><span class="latest-dot" aria-hidden="true"></span>Latest</span>
-                  </span>
-                  <span class="entry-copy">
-                    <span class="entry-question">Should I order pizza or cook tonight?</span>
-                    <span class="entry-answer">Order the pizza.</span>
-                  </span>
-                  <img class="entry-arrow" src="assets/images/history-external-link.svg" alt="" />
-                </button>
-
-                <button class="history-entry" type="button" aria-pressed="false"
-                  data-category="Spending" data-sequence="002" data-answer="Close the tab." data-commentary="">
-                  <span class="entry-meta">
-                    <span class="entry-meta-primary"><time datetime="2026-10-18T08:12">08:12</time><span class="meta-separator" aria-hidden="true">·</span><span>Spending</span></span>
-                  </span>
-                  <span class="entry-copy">
-                    <span class="entry-question">Do I really need another pair of shoes?</span>
-                    <span class="entry-answer">Close the tab.</span>
-                  </span>
-                  <img class="entry-arrow" src="assets/images/history-external-link.svg" alt="" />
-                </button>
-              </div>
-            </section>
-
-            <section class="history-day history-day-yesterday" aria-labelledby="yesterday-label">
-              <h2 id="yesterday-label" class="day-label">Yesterday / 17 Oct 2026</h2>
-              <div class="entry-list">
-                <button class="history-entry" type="button" aria-pressed="false"
-                  data-category="Study" data-sequence="003" data-answer="Write the first sentence." data-commentary="">
-                  <span class="entry-meta">
-                    <span class="entry-meta-primary"><time datetime="2026-10-17T21:06">21:06</time><span class="meta-separator" aria-hidden="true">·</span><span>Study</span></span>
-                  </span>
-                  <span class="entry-copy">
-                    <span class="entry-question">Should I start my essay or watch one more episode?</span>
-                    <span class="entry-answer">Write the first sentence.</span>
-                  </span>
-                  <img class="entry-arrow" src="assets/images/history-external-link.svg" alt="" />
-                </button>
-
-                <button class="history-entry" type="button" aria-pressed="false"
-                  data-category="Food" data-sequence="004" data-answer="Eat the noodles." data-commentary="">
-                  <span class="entry-meta">
-                    <span class="entry-meta-primary"><time datetime="2026-10-17T18:32">18:32</time><span class="meta-separator" aria-hidden="true">·</span><span>Food</span></span>
-                  </span>
-                  <span class="entry-copy">
-                    <span class="entry-question">Noodles or the leftovers in my fridge?</span>
-                    <span class="entry-answer">Eat the noodles.</span>
-                  </span>
-                  <img class="entry-arrow" src="assets/images/history-external-link.svg" alt="" />
-                </button>
-
-                <button class="history-entry" type="button" aria-pressed="false"
-                  data-category="The unknown" data-sequence="005" data-answer="Stay in. The stars will cope." data-commentary="">
-                  <span class="entry-meta">
-                    <span class="entry-meta-primary"><time datetime="2026-10-17T14:09">14:09</time><span class="meta-separator" aria-hidden="true">·</span><span>The unknown</span></span>
-                  </span>
-                  <span class="entry-copy">
-                    <span class="entry-question">Should I go out tonight?</span>
-                    <span class="entry-answer">Stay in. The stars will cope.</span>
-                  </span>
-                  <img class="entry-arrow" src="assets/images/history-external-link.svg" alt="" />
-                </button>
-              </div>
             </section>
 
             <p class="end-of-log">End of log. A mercifully short read.</p>
@@ -170,11 +100,28 @@
                 <span class="read-duration">~ 6 sec</span>
               </button>
               <p class="history-voice-feedback" role="status" aria-live="polite"></p>
+              <div class="history-crud-actions">
+                <button id="edit-history" type="button">Edit decision</button>
+                <button id="delete-history" type="button">Delete decision</button>
+              </div>
+              <form id="history-editor" hidden>
+                <label for="edit-question">Question</label>
+                <textarea id="edit-question" name="question" required maxlength="10000"></textarea>
+                <label for="edit-answer">Answer</label>
+                <textarea id="edit-answer" name="answer" required maxlength="10000"></textarea>
+                <label for="edit-commentary">Commentary</label>
+                <textarea id="edit-commentary" name="commentary" maxlength="10000"></textarea>
+                <div class="history-crud-actions">
+                  <button type="submit">Save changes</button>
+                  <button id="cancel-history-edit" type="button">Cancel</button>
+                </div>
+              </form>
+              <p id="history-edit-feedback" role="status" aria-live="polite"></p>
             </section>
 
             <section class="memory-note">
               <h2>A note on memory</h2>
-              <p>Your question history is saved on this device. Clear it in Controls. Clearing browser or app data can also remove it.</p>
+              <p>History is saved in IndexedDB and synced privately with Firebase when configured and online. Edit or delete a decision here, or clear history in Controls. Clearing browser data can remove local records and your anonymous cloud identity.</p>
             </section>
 
             <a class="ask-again" href="index.html">

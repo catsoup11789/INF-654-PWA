@@ -10,6 +10,8 @@
     <link rel="icon" type="image/png" href="assets/icons/the-void-icon-192.png" />
     <link rel="stylesheet" href="assets/css/materialize.min.css" />
     <link rel="stylesheet" href="assets/css/style.css" />
+    <script defer src="assets/js/firebase-config.js"></script>
+    <script defer src="assets/js/storage.bundle.js"></script>
     <script defer src="assets/js/app.js"></script>
   </head>
   <body class="void-controls">
@@ -197,9 +199,9 @@
                   </picture>
                   <span>Clear history…</span>
                 </span>
-                <span class="history-count">5 entries</span>
+                <span class="history-count">Loading...</span>
               </button>
-              <p class="control-copy">Removes saved questions and decisions from this device. A rare chance to forget.</p>
+              <p class="control-copy">Clears known decisions from this device and Firebase. Offline deletions sync when reconnected. A rare chance to forget.</p>
               <p class="memory-feedback" aria-live="polite"></p>
             </div>
           </section>
