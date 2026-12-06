@@ -216,6 +216,8 @@ a {
 }
 
 .wordmark-eye {
+  display: inline-block;
+  background: var(--logo-eye) center / contain no-repeat;
   width: 1.12em;
   height: 1.12em;
   margin: -0.06em -0.1em 0 -0.12em;
@@ -458,14 +460,16 @@ a {
 .dictation-feedback:empty,
 .voice-feedback:empty,
 .history-voice-feedback:empty,
-.memory-feedback:empty {
+.memory-feedback:empty,
+.theme-feedback:empty {
   display: none;
 }
 
 .dictation-feedback,
 .voice-feedback,
 .history-voice-feedback,
-.memory-feedback {
+.memory-feedback,
+.theme-feedback {
   margin-top: var(--space-3);
   font-size: 14px;
   line-height: 20px;

@@ -1,5 +1,5 @@
 (async () => {
-const OFFLINE_CACHE_NAME = 'the-void-cache-v19';
+const OFFLINE_CACHE_NAME = 'the-void-cache-v20';
 const OFFLINE_READINESS_MARKER = '__void_offline_readiness__';
 const statusPills = [...document.querySelectorAll('[data-app-status]')];
 
@@ -1852,6 +1852,28 @@ if (controlPage) {
     input.addEventListener('change', saveSettings);
   });
   reduceMotion.addEventListener('change', applyReducedMotion);
+
+  const themeInputs = [...controlPage.querySelectorAll('input[name="theme"]')];
+  const themeSystemCurrent = controlPage.querySelector('#theme-system-current');
+  const themeFeedback = controlPage.querySelector('#theme-feedback');
+  const showTheme = () => {
+    const preference = window.VoidTheme.getPreference();
+    for (const input of themeInputs) input.checked = input.value === preference;
+    const systemTheme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    themeSystemCurrent.textContent = `Follows your device's light or dark setting. Your device is using ${systemTheme} now.`;
+  };
+  for (const input of themeInputs) {
+    input.addEventListener('change', () => {
+      if (window.VoidTheme.setPreference(input.value)) {
+        VoidFeedback.clear(themeFeedback);
+      } else {
+        VoidFeedback.show(themeFeedback, 'The theme could not be saved in this browser. It will reset when you leave this page.', { type: 'error' });
+      }
+    });
+  }
+  window.addEventListener('voidthemechange', showTheme);
+  window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', showTheme);
+  showTheme();
 
 
   voicePlayback.addEventListener('change', updateVoicePlaybackStatus);

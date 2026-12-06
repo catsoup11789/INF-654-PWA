@@ -63,6 +63,7 @@
 
 .about-meet-mark {
   display: none;
+  background: var(--logo-eye) center / contain no-repeat;
   width: 56px;
   height: 56px;
 }

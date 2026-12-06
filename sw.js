@@ -1,4 +1,4 @@
-const CACHE_NAME = 'the-void-cache-v19';
+const CACHE_NAME = 'the-void-cache-v20';
 const READINESS_MARKER = '__void_offline_readiness__';
 const CORE_ASSETS = [
   './',
@@ -16,6 +16,7 @@ const CORE_ASSETS = [
   './assets/css/about.css',
   './assets/css/offline.css',
   './assets/css/auth.css',
+  './assets/js/theme.js',
   './assets/js/feedback.js',
   './assets/js/app.js',
   './assets/js/firebase-config.js',
@@ -38,6 +39,7 @@ const CORE_ASSETS = [
   './assets/icons/the-void-maskable-192.png',
   './assets/icons/the-void-maskable-512.png',
   './assets/images/brand/void-eye-dark.svg',
+  './assets/images/brand/void-eye-light.svg',
   './assets/images/about-monitor-down.svg',
   './assets/images/about-share.svg',
   './assets/images/about-wifi-off-desktop.svg',

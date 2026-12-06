@@ -1,24 +1,6 @@
 /* Design tokens from .docs/Tokens. Every component colour must reference a token defined here.
-   The app ships the dark theme only; the light values live in .docs/Tokens/colors.light.json. */
-:root,
-[data-theme="dark"] {
-  color-scheme: dark;
-
-  --bg: #1c1c1e;
-  --surface: #2a2a2d;
-  --void: #0f0f10;
-  --on-void: #f2f0ea;
-  --ink: #f2f0ea;
-  --ink-muted: #b8b6b0;
-  --line: #f2f0ea;
-  --action: #c6ff00;
-  --on-action: #141414;
-  --accent: #c8a2ff;
-  --accent-ink: #c8a2ff;
-  --danger: #ff7a6b;
-  --focus: #c6ff00;
-  --backdrop: rgba(15, 15, 16, 0.8);
-
+   Dark is the default theme; theme.js sets data-theme="light" when the user chooses it in Settings. */
+:root {
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -34,11 +16,58 @@
   --border-thin: 2px;
   --border-thick: 4px;
 
-  --shadow-sm: 4px 4px 0 var(--accent);
-  --shadow-md: 6px 6px 0 var(--accent);
-  --shadow-lg: 12px 12px 0 var(--accent);
+  --shadow-sm: 4px 4px 0 var(--shadow-color);
+  --shadow-md: 6px 6px 0 var(--shadow-color);
+  --shadow-lg: 12px 12px 0 var(--shadow-color);
   --press-offset: 6px;
 
   --font-display: "Archivo Black", "Arial Black", sans-serif;
   --font-body: "Space Grotesk", system-ui, sans-serif;
+}
+
+/* The answer card (.card-void) stays dark in both themes, so it always uses the dark palette. */
+:root,
+[data-theme="dark"],
+[data-theme="light"] .card-void {
+  color-scheme: dark;
+
+  --bg: #1c1c1e;
+  --surface: #2a2a2d;
+  --field: #0f0f10;
+  --void: #0f0f10;
+  --on-void: #f2f0ea;
+  --ink: #f2f0ea;
+  --ink-muted: #b8b6b0;
+  --line: #f2f0ea;
+  --action: #c6ff00;
+  --on-action: #141414;
+  --accent: #c8a2ff;
+  --accent-ink: #c8a2ff;
+  --danger: #ff7a6b;
+  --focus: #c6ff00;
+  --backdrop: rgba(15, 15, 16, 0.8);
+  --shadow-color: #c8a2ff;
+  --logo-eye: url("../images/brand/void-eye-dark.svg");
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: #ffffff;
+  --surface: #f4f2ec;
+  --field: #ffffff;
+  --void: #141414;
+  --on-void: #f2f0ea;
+  --ink: #141414;
+  --ink-muted: #55534e;
+  --line: #141414;
+  --action: #c6ff00;
+  --on-action: #141414;
+  --accent: #c8a2ff;
+  --accent-ink: #5b2fb8;
+  --danger: #c2261b;
+  --focus: #5b2fb8;
+  --backdrop: rgba(20, 20, 20, 0.6);
+  --shadow-color: #141414;
+  --logo-eye: url("../images/brand/void-eye-light.svg");
 }
