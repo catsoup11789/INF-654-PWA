@@ -1,5 +1,5 @@
 (async () => {
-const OFFLINE_CACHE_NAME = 'the-void-cache-v28';
+const OFFLINE_CACHE_NAME = 'the-void-cache-v29';
 const OFFLINE_READINESS_MARKER = '__void_offline_readiness__';
 const statusPills = [...document.querySelectorAll('[data-app-status]')];
 
@@ -1092,6 +1092,46 @@ if (homePage) {
   const saveConfirmationText = saveConfirmation.querySelector('span');
   const answerTimestamp = homePage.querySelector('[data-answer-timestamp]');
   readAloudButton.disabled = readControlSettings().voicePlayback === false;
+
+  const EXAMPLE_QUESTIONS = [
+    'Should I order pizza or cook tonight?',
+    'Is today a good day to start something new?',
+    'Should I text them back?',
+    'Should I take the scenic route home?',
+    'Is it time to finally clean my inbox?',
+    'Should I adopt a cat?',
+    'Do I deserve a nap right now?',
+    'Should I have another coffee?',
+    'Is it worth going to the gym today?',
+    'Should I start that new show tonight?',
+    'Should I buy the thing in my cart?',
+    'Do I really need to reply to that email today?',
+    'Should I go to bed early tonight?',
+    'Is it a good idea to rearrange my room?',
+    'Should I learn a new language?',
+    'Should I go for a walk?',
+    'Is it too late to start my homework?',
+    'Should I get takeout or eat leftovers?',
+    'Should I finally book that trip?',
+  ];
+  const LAST_EXAMPLE_KEY = 'void-last-example-question';
+
+  // A different example question on each load, never the same as the last one shown.
+  const showExampleQuestion = () => {
+    // Keep anything typed before this script ran.
+    if (questionInput.value !== questionInput.defaultValue) return;
+    let previous = null;
+    try {
+      previous = sessionStorage.getItem(LAST_EXAMPLE_KEY);
+    } catch {}
+    const choices = EXAMPLE_QUESTIONS.filter((question) => question !== previous);
+    const question = choices[Math.floor(Math.random() * choices.length)];
+    questionInput.value = question;
+    try {
+      sessionStorage.setItem(LAST_EXAMPLE_KEY, question);
+    } catch {}
+  };
+  showExampleQuestion();
 
   // A random answer from the pool that never repeats the previous answer.
   const chooseFromPool = (category, answers, commentaries, previousAnswer) => {
