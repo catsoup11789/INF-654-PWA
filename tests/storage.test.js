@@ -142,6 +142,50 @@ test('failed writes retain pending data for an idempotent retry', async () => {
   assert.equal(cloud.documents.size, 1);
 });
 
+test('permanent rejections are skipped without blocking other changes until retried or edited', async () => {
+  const { store } = await setup();
+  await store.create(record('rejected'));
+  await store.create(record('accepted'));
+  const cloud = remote();
+  const put = cloud.put;
+  cloud.put = async (entry) => {
+    if (entry.id === 'rejected') throw Object.assign(new Error('Not allowed.'), { status: 403, permanent: true });
+    return put(entry);
+  };
+  await store.synchronize(cloud);
+  assert.deepEqual([...cloud.documents.keys()], ['accepted']);
+  assert.equal(store.syncState('accepted'), 'synced');
+  assert.equal(store.syncState('rejected'), 'failed');
+  assert.equal(store.failedCount, 1);
+  assert.equal(store.pendingCount, 1);
+  // A later sync does not resend the same rejected revision.
+  await store.synchronize(cloud);
+  assert.equal(store.syncState('rejected'), 'failed');
+  // Editing creates a new revision that is retried.
+  await store.update('rejected', { question: 'Edited?', answer: 'Yes.', commentary: '' });
+  assert.equal(store.syncState('rejected'), 'pending');
+  cloud.put = put;
+  await store.synchronize(cloud);
+  assert.equal(store.syncState('rejected'), 'synced');
+  assert.equal(cloud.documents.size, 2);
+});
+
+test('a manual retry resends a rejected revision', async () => {
+  const { store } = await setup();
+  await store.create(record());
+  await store.synchronize({
+    put: async () => { throw Object.assign(new Error('Invalid.'), { status: 400, permanent: true }); },
+    list: async () => [],
+  });
+  assert.equal(store.syncState('test-id'), 'failed');
+  store.retryFailed();
+  assert.equal(store.syncState('test-id'), 'pending');
+  const cloud = remote();
+  await store.synchronize(cloud);
+  assert.equal(store.syncState('test-id'), 'synced');
+  assert.equal(cloud.documents.size, 1);
+});
+
 test('clear queues all deletions and never reseeds after reload', async () => {
   const { store, indexedDB } = await setup(legacy(), historySeeds);
   await store.clear();

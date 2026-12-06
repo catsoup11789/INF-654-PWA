@@ -39,6 +39,28 @@ const report = (owner, message, error = false) => {
   if (owner === session) status(message, error);
 };
 
+// Rejections that retrying the same change can never fix; other errors retry with backoff.
+const PERMANENT_STATUSES = new Set([400, 403, 404, 409, 412]);
+const STATUS_MESSAGES = {
+  400: 'The change was rejected as invalid.',
+  401: 'Your sign-in needs to be refreshed.',
+  403: 'Your account is not allowed to save this change.',
+  404: 'The cloud record could not be found.',
+  409: 'The change conflicts with the cloud copy.',
+  412: 'The change conflicts with the cloud copy.',
+  429: 'The server is busy.',
+};
+const responseError = async (response) => {
+  // Error bodies may be empty or HTML from a proxy; they are only used for the console.
+  const detail = await response.text().catch(() => '');
+  const error = new Error(STATUS_MESSAGES[response.status]
+    || (response.status >= 500 ? 'The server had a problem.' : `The server returned ${response.status}.`));
+  error.status = response.status;
+  error.permanent = PERMANENT_STATUSES.has(response.status);
+  console.error('Cloud request failed:', response.status, detail);
+  return error;
+};
+
 const makeRemote = (user) => {
   const origin = emulator ? 'http://127.0.0.1:8085' : 'https://firestore.googleapis.com';
   const base = `${origin}/v1/projects/${auth.app.options.projectId}/databases/(default)/documents/users/${user.uid}/history`;
@@ -53,11 +75,12 @@ const makeRemote = (user) => {
         ...options, signal: controller.signal, cache: 'no-store',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       });
-      if (!response.ok) {
-        const body = await response.json();
-        throw new Error(body.error?.message || `Firebase returned ${response.status}.`);
-      }
+      if (!response.ok) throw await responseError(response);
       return await response.json();
+    } catch (error) {
+      if (error.status) throw error;
+      if (error.name === 'AbortError') throw new Error('The connection timed out.');
+      throw new Error('The server could not be reached.');
     } finally {
       clearTimeout(timer);
     }
@@ -184,14 +207,25 @@ const ready = (async () => {
   onAuthStateChanged(auth, (user) => { void changeUser(user); });
 })();
 
-const offlineMessage = (owner) => `Offline. History is saved in IndexedDB. ${owner.store.pendingCount} change(s) waiting to sync.`;
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+const offlineMessage = (owner) => {
+  const count = owner.store.pendingCount;
+  return count
+    ? `Offline. ${plural(count, 'change is', 'changes are')} saved on this device and will sync when you reconnect.`
+    : 'Offline. Your decisions are saved on this device.';
+};
+const failedMessage = (owner) => {
+  const count = owner.store.failedCount;
+  const reason = owner.store.failures.values().next().value?.message || '';
+  return `Sync failed for ${plural(count, 'change', 'changes')}: ${reason} They are safe on this device. Edit the decision or retry sync.`;
+};
 const sync = async () => {
   await ready;
   const owner = session;
   if (!owner || owner.error) return;
   if (!navigator.onLine) { report(owner, offlineMessage(owner)); return; }
   if (!configured) {
-    report(owner, 'Cloud storage is not configured. History is saved locally; add Firebase configuration to enable sync.', true);
+    report(owner, 'Cloud storage is not configured. History is saved on this device only; add Firebase configuration to enable sync.', true);
     return;
   }
   if (owner.running) { owner.rerun = true; return owner.running; }
@@ -205,17 +239,19 @@ const sync = async () => {
       await navigator.locks.request(owner.lockName, async () => {
         do {
           owner.rerun = false;
-          report(owner, 'Synchronizing history with Firebase...');
+          report(owner, 'Syncing your decisions…');
           owner.remote ||= makeRemote(owner.user);
           await owner.store.synchronize(owner.remote, active);
           if (owner !== session) return;
           await owner.store.refresh();
-        } while (active() && (owner.rerun || owner.store.pendingCount));
+        } while (active() && (owner.rerun || owner.store.pendingCount > owner.store.failedCount));
       });
       if (owner !== session) return;
       owner.retryDelay = 1000;
       owner.channel?.postMessage('refresh');
-      report(owner, navigator.onLine ? 'All changes synced with Firebase.' : offlineMessage(owner));
+      if (!navigator.onLine) report(owner, offlineMessage(owner));
+      else if (owner.store.failedCount) report(owner, failedMessage(owner), true);
+      else report(owner, 'All changes synced to your account.');
     } catch (error) {
       if (owner !== session) return;
       console.error('History synchronization failed:', error);
@@ -227,7 +263,7 @@ const sync = async () => {
         return;
       }
       report(owner, navigator.onLine
-        ? `Sync failed: ${error.message} Local changes are safe. Retry sync after checking Firebase setup or connectivity.`
+        ? `Sync failed: ${error.message} Your changes are safe on this device and will retry automatically.`
         : offlineMessage(owner), navigator.onLine);
       if (navigator.onLine) {
         owner.syncTimer = setTimeout(sync, owner.retryDelay);
@@ -247,7 +283,7 @@ const mutate = (method) => async (...args) => {
   if (owner.error) throw owner.error;
   const result = await owner.store[method](...args);
   owner.channel?.postMessage('refresh');
-  report(owner, navigator.onLine ? 'Saved in IndexedDB. Waiting for Firebase sync.' : offlineMessage(owner));
+  report(owner, navigator.onLine ? 'Saved on this device. Syncing…' : offlineMessage(owner));
   void sync();
   return result;
 };
@@ -267,6 +303,9 @@ window.VoidHistory = {
   authRequired: configured,
   get user() { return publicUser(currentUser); },
   get pendingCount() { return session?.store.pendingCount ?? 0; },
+  get failedCount() { return session?.store.failedCount ?? 0; },
+  // 'pending', 'failed' or 'synced'; null when there is no cloud to sync with.
+  syncState: (id) => (configured && session && !session.error ? session.store.syncState(id) : null),
   list: () => {
     if (!session) return [];
     return session.error ? null : session.store.list();
@@ -274,6 +313,11 @@ window.VoidHistory = {
   get status() { return latestStatus; },
   create: mutate('create'), update: mutate('update'), remove: mutate('remove'), clear: mutate('clear'),
   sync,
+  // A manual retry also resends changes the cloud rejected before.
+  retrySync() {
+    session?.store.retryFailed();
+    return sync();
+  },
   async signIn(email, password) {
     await signInWithEmailAndPassword(requireAuth(), email, password);
     await changeUser(auth.currentUser);

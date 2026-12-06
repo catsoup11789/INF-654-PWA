@@ -229,13 +229,14 @@ syncMessage.textContent = 'Opening history storage...';
 const syncRetry = document.createElement('button');
 syncRetry.type = 'button';
 syncRetry.textContent = 'Retry sync';
-syncRetry.addEventListener('click', () => void window.VoidHistory.sync());
+syncRetry.addEventListener('click', () => void window.VoidHistory.retrySync());
 syncNotice.append(syncMessage, syncRetry);
 document.querySelector('main')?.prepend(syncNotice);
 const showSyncStatus = (state) => {
   const changed = syncMessage.textContent !== state.message;
   syncNotice.classList.toggle('has-error', state.error);
   syncNotice.hidden = !showRoutineSyncStatus && !state.error;
+  syncRetry.hidden = !state.error;
   VoidFeedback.show(syncMessage, state.message, {
     type: state.error ? 'error' : 'info',
     announce: changed && !syncNotice.hidden,
@@ -298,12 +299,40 @@ const getHistoryCount = () => {
   return entries.length;
 };
 
+// Following the highest saved number keeps numbers unique after deletions (a count would repeat one).
+const nextSequence = () => {
+  const highest = Math.max(0, ...(readHistoryEntries() || []).map((entry) => Number.parseInt(entry.sequence, 10) || 0));
+  return String(highest + 1).padStart(3, '0');
+};
+
+// Success copy for a local change, followed by when it reaches the account.
+const syncedLater = (done) => {
+  if (!window.VoidHistory.authRequired) return `${done} on this device.`;
+  return navigator.onLine
+    ? `${done}. Syncing to your account.`
+    : `${done} on this device. It will sync when you're back online.`;
+};
+const cloudRemoval = window.VoidHistory.authRequired ? ' and from your account when you are connected' : '';
+
+const SYNC_LABELS = { pending: 'Waiting to sync', failed: 'Not synced', synced: 'Synced' };
+
 const formatEntryTime = (timestamp) => {
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) {
     return '';
   }
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+};
+
+const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+const formatDayLabel = (timestamp) => {
+  const date = new Date(timestamp);
+  if (Number.isNaN(date.getTime())) return { key: 'undated', label: 'Undated' };
+  const day = startOfDay(date);
+  const age = Math.round((startOfDay(new Date()) - day) / 86400000);
+  const formatted = day.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const prefix = age === 0 ? 'Today / ' : age === 1 ? 'Yesterday / ' : '';
+  return { key: day.toISOString(), label: `${prefix}${formatted}`, today: age === 0 };
 };
 
 const saveHistoryEntry = async (entry) => {
@@ -352,25 +381,69 @@ const triggerHapticFeedback = () => {
 const historyPage = document.querySelector('.void-history');
 
 let selectedRecordId;
+// Rewriting identical text would make the live detail panel announce it again.
+const setText = (element, text) => {
+  if (element.textContent !== text) element.textContent = text;
+};
+
+const updateStorageStatus = () => {
+  const label = historyPage?.querySelector('.storage-status-text');
+  if (!label) return;
+  const pending = window.VoidHistory.pendingCount;
+  const failed = window.VoidHistory.failedCount;
+  const offline = !navigator.onLine;
+  let text;
+  if (readHistoryEntries() === null) text = 'Storage unavailable';
+  else if (!window.VoidHistory.authRequired) text = 'Saved on this device';
+  else if (failed) text = `${failed} not synced`;
+  else if (offline) text = pending ? `Offline · ${pending} waiting to sync` : 'Offline · saved on device';
+  else text = pending ? `${pending} waiting to sync` : 'All synced';
+  if (label.textContent === text) return;
+  // Only changes after the first render are announced; the initial value is just read in place.
+  const announce = Boolean(label.textContent);
+  VoidFeedback.show(label, text, { type: failed ? 'error' : 'info', announce });
+};
+
 const renderHistory = () => {
   if (!historyPage) return;
   const historyRead = readHistoryEntries();
   const savedEntries = historyRead || [];
   const historyStorageUnavailable = historyRead === null;
-  const savedHistoryDay = historyPage.querySelector('#saved-history-day');
-  const savedHistoryList = historyPage.querySelector('#saved-history-entries');
+  const savedHistoryDays = historyPage.querySelector('#saved-history-days');
   const storageError = historyPage.querySelector('#history-storage-error');
+  const endOfLog = historyPage.querySelector('.end-of-log');
   const savedHistoryCount = savedEntries.length;
-  savedHistoryList.replaceChildren();
+  const focusedId = document.activeElement?.closest?.('.history-entry')?.dataset.id;
+  savedHistoryDays.replaceChildren();
 
   if (historyStorageUnavailable && storageError.hidden) {
-    VoidFeedback.show(storageError, 'History storage is unavailable. Existing saved entries have not been confirmed as deleted.', { type: 'error' });
+    VoidFeedback.show(storageError, 'History storage is unavailable. Existing saved entries have not been deleted.', {
+      type: 'error',
+      action: { label: 'Reload', onClick: () => window.location.reload() },
+    });
   }
   storageError.hidden = !historyStorageUnavailable;
 
-  savedHistoryDay.hidden = savedEntries.length === 0;
-
+  let dayList;
+  let dayKey;
   savedEntries.forEach((savedEntry, index) => {
+    const day = formatDayLabel(savedEntry.createdAt);
+    if (day.key !== dayKey) {
+      dayKey = day.key;
+      const headingId = `history-day-${savedHistoryDays.children.length}`;
+      const section = document.createElement('section');
+      section.className = `history-day ${day.today ? 'history-day-today' : 'history-day-past'}`;
+      section.setAttribute('aria-labelledby', headingId);
+      const heading = document.createElement('h2');
+      heading.className = 'day-label';
+      heading.id = headingId;
+      heading.textContent = day.label;
+      dayList = document.createElement('div');
+      dayList.className = 'entry-list';
+      section.append(heading, dayList);
+      savedHistoryDays.append(section);
+    }
+
     const entry = document.createElement('button');
     entry.className = `history-entry${index === 0 ? ' is-selected' : ''}`;
     entry.type = 'button';
@@ -398,6 +471,8 @@ const renderHistory = () => {
     primaryMetadata.append(time, separator, category);
     metadata.append(primaryMetadata);
 
+    const statusMetadata = document.createElement('span');
+    statusMetadata.className = 'entry-meta-status';
     if (index === 0) {
       const latest = document.createElement('span');
       latest.className = 'entry-latest';
@@ -405,8 +480,17 @@ const renderHistory = () => {
       latestDot.className = 'latest-dot';
       latestDot.setAttribute('aria-hidden', 'true');
       latest.append(latestDot, document.createTextNode('Latest'));
-      metadata.append(latest);
+      statusMetadata.append(latest);
     }
+    const syncState = window.VoidHistory.syncState(savedEntry.id);
+    if (syncState) {
+      const sync = document.createElement('span');
+      sync.className = 'entry-sync';
+      sync.dataset.syncState = syncState;
+      sync.textContent = SYNC_LABELS[syncState];
+      statusMetadata.append(sync);
+    }
+    if (statusMetadata.childElementCount) metadata.append(statusMetadata);
 
     const copy = document.createElement('span');
     copy.className = 'entry-copy';
@@ -423,21 +507,26 @@ const renderHistory = () => {
     arrow.src = 'assets/images/history-external-link.svg';
     arrow.alt = '';
     entry.append(metadata, copy, arrow);
-    savedHistoryList.append(entry);
+    dayList.append(entry);
   });
 
   historyPage.classList.toggle('has-saved-entries', savedEntries.length > 0);
   historyPage.querySelector('.log-count').textContent = historyStorageUnavailable
     ? 'History unavailable'
     : `${String(savedHistoryCount).padStart(2, '0')} dilemmas resolved`;
+  updateStorageStatus();
   historyPage.querySelector('.history-detail').hidden = historyStorageUnavailable || savedEntries.length === 0;
   if (!historyStorageUnavailable && savedEntries.length === 0) {
-    historyPage.querySelector('.end-of-log').textContent = 'No saved decisions. A mercifully short read.';
+    const askLink = document.createElement('a');
+    askLink.className = 'history-empty-action';
+    askLink.href = 'index.html';
+    askLink.textContent = 'Ask your first question';
+    endOfLog.replaceChildren('No saved decisions yet. A mercifully short read. ', askLink);
   } else {
-    historyPage.querySelector('.end-of-log').textContent = 'End of log. A mercifully short read.';
+    endOfLog.textContent = 'End of log. A mercifully short read.';
   }
 
-  const entries = [...historyPage.querySelectorAll('.history-entry')].filter((entry) => !entry.closest('[hidden]'));
+  const entries = [...historyPage.querySelectorAll('.history-entry')];
   const selectedStatus = historyPage.querySelector('#selected-status');
   const selectedCategory = historyPage.querySelector('#selected-category');
   const selectedSequence = historyPage.querySelector('#selected-sequence');
@@ -449,6 +538,7 @@ const renderHistory = () => {
   readAloudButton.disabled = readControlSettings().voicePlayback === false;
 
   const selectEntry = (entry) => {
+    const changed = selectedRecordId !== entry.dataset.id;
     selectedRecordId = entry.dataset.id;
     entries.forEach((item) => {
       const isSelected = item === entry;
@@ -456,14 +546,17 @@ const renderHistory = () => {
       item.setAttribute('aria-pressed', String(isSelected));
     });
 
-    selectedStatus.textContent = entry === entries[0] ? 'Latest' : 'Selected';
-    selectedCategory.textContent = entry.dataset.category;
-    selectedSequence.textContent = entry.dataset.sequence;
-    selectedAnswer.textContent = entry.dataset.answer;
-    selectedCommentary.textContent = entry.dataset.commentary;
+    setText(selectedStatus, entry === entries[0] ? 'Latest' : 'Selected');
+    setText(selectedCategory, entry.dataset.category);
+    setText(selectedSequence, entry.dataset.sequence);
+    setText(selectedAnswer, entry.dataset.answer);
+    setText(selectedCommentary, entry.dataset.commentary);
     selectedCommentary.hidden = !entry.dataset.commentary;
-    VoidFeedback.clear(historyVoiceFeedback);
-    stopReading();
+    // A background sync re-renders the log; only a different decision interrupts reading.
+    if (changed) {
+      VoidFeedback.clear(historyVoiceFeedback);
+      stopReading();
+    }
   };
 
   const stopReading = () => {
@@ -482,6 +575,10 @@ const renderHistory = () => {
 
   if (entries.length) {
     selectEntry(entries.find((entry) => entry.dataset.id === selectedRecordId) || entries[0]);
+  }
+  // Keep keyboard focus on the same decision when the list is rebuilt.
+  if (focusedId) {
+    (entries.find((entry) => entry.dataset.id === focusedId) || historyPage.querySelector('.history-entry.is-selected'))?.focus();
   }
 
   readAloudButton.onclick = async () => {
@@ -525,6 +622,8 @@ const renderHistory = () => {
 };
 renderHistory();
 window.addEventListener('voidhistorychange', renderHistory);
+window.addEventListener('voidsyncstatus', updateStorageStatus);
+window.addEventListener('voidconnectionchange', updateStorageStatus);
 
 if (historyPage) {
   const editor = historyPage.querySelector('#history-editor');
@@ -579,6 +678,8 @@ if (historyPage) {
     if (!validateEditor()) return;
     const button = editor.querySelector('[type="submit"]');
     button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    button.textContent = 'Saving…';
     try {
       await window.VoidHistory.update(editor.dataset.id, {
         question: editor.elements.question.value,
@@ -587,35 +688,45 @@ if (historyPage) {
       });
       editor.hidden = true;
       editButton.focus();
-      VoidFeedback.show(editFeedback, 'Decision updated locally. Cloud sync status is available in Controls.', { type: 'success' });
+      VoidFeedback.show(editFeedback, syncedLater('Decision updated'), { type: 'success' });
     } catch (error) {
       VoidFeedback.show(editFeedback, `Could not update decision: ${error.message}`, {
         type: 'error',
         action: { label: 'Try again', onClick: () => editor.requestSubmit() },
       });
-    } finally { button.disabled = false; }
+    } finally {
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+      button.textContent = 'Save changes';
+    }
   };
   const deleteRecord = async (id) => {
     const button = historyPage.querySelector('#delete-history');
     button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+    button.textContent = 'Deleting…';
     try {
       await window.VoidHistory.remove(id);
       editor.hidden = true;
       historyPage.querySelector('.history-entry.is-selected')?.focus();
-      VoidFeedback.show(editFeedback, 'Decision deleted locally. Deletion will sync with Firebase.', { type: 'success' });
+      VoidFeedback.show(editFeedback, syncedLater('Decision deleted'), { type: 'success' });
     } catch (error) {
       VoidFeedback.show(editFeedback, `Could not delete decision: ${error.message}`, {
         type: 'error',
         action: { label: 'Try again', onClick: () => void deleteRecord(id) },
       });
-    } finally { button.disabled = false; }
+    } finally {
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+      button.textContent = 'Delete decision';
+    }
   };
   historyPage.querySelector('#delete-history').onclick = async () => {
     const id = selectedRecordId;
     if (!id) return;
     const confirmed = await VoidFeedback.confirm({
       title: 'Delete this decision?',
-      message: 'It will be removed from this device now and from Firebase when you are connected. This cannot be undone.',
+      message: `It will be removed from this device now${cloudRemoval}. This cannot be undone.`,
       confirmLabel: 'Delete decision',
       destructive: true,
       returnFocus: historyPage.querySelector('#delete-history'),
@@ -746,8 +857,10 @@ if (homePage) {
   };
 
   const saveAnswer = async (question, verdict, createdAt) => {
-    const sequence = String(getHistoryCount() + 1).padStart(3, '0');
+    const sequence = nextSequence();
+    // The ID is fixed before the first attempt, so a retried save can never create a duplicate.
     const record = {
+      id: crypto.randomUUID(),
       category: verdict.category,
       sequence,
       question,
@@ -756,8 +869,50 @@ if (homePage) {
       createdAt: createdAt.toISOString(),
     };
 
-    return { saved: await saveHistoryEntry(record), sequence };
+    return { saved: await saveHistoryEntry(record), sequence, record };
   };
+
+  // The save line follows the latest answer from this device to the account.
+  let savedRecordId = null;
+  const showSaveStatus = (saved, record) => {
+    savedRecordId = saved ? record.id : null;
+    saveConfirmation.classList.toggle('is-save-failed', !saved);
+    if (!saved) {
+      VoidFeedback.show(saveConfirmationText, 'Could not save on this device. Your answer is still here.', {
+        type: 'error',
+        action: {
+          label: 'Try again',
+          onClick: async () => {
+            VoidFeedback.show(saveConfirmationText, 'Saving…', { announce: false });
+            showSaveStatus(await saveHistoryEntry(record), record);
+          },
+        },
+      });
+      return;
+    }
+    updateSaveStatus(true);
+  };
+  const updateSaveStatus = (announceChange = false) => {
+    if (!savedRecordId) return;
+    const state = window.VoidHistory.syncState(savedRecordId);
+    let message = 'Saved on this device.';
+    let action;
+    if (state === 'synced') message = 'Saved and synced to your account.';
+    else if (state === 'failed') {
+      message = 'Saved on this device, but it could not sync.';
+      action = { label: 'Retry sync', onClick: () => void window.VoidHistory.retrySync() };
+    } else if (state === 'pending') {
+      message = navigator.onLine
+        ? 'Saved on this device. Syncing to your account…'
+        : 'Saved on this device. It will sync when you\'re back online.';
+    }
+    if (saveConfirmationText.firstChild?.textContent === message) return;
+    VoidFeedback.show(saveConfirmationText, message, {
+      type: state === 'failed' ? 'error' : 'success', action, announce: announceChange || state !== 'pending',
+    });
+  };
+  window.addEventListener('voidhistorychange', () => updateSaveStatus());
+  window.addEventListener('voidconnectionchange', () => updateSaveStatus());
 
   let savingAnswer = false;
   const revealAnswer = async (question, previousAnswer = '') => {
@@ -782,10 +937,7 @@ if (homePage) {
     verdictAnswer.textContent = verdict.answer;
     verdictCommentary.textContent = verdict.commentary;
     answerTimestamp.textContent = formatAnswerTimestamp(createdAt);
-    saveConfirmation.classList.toggle('is-save-failed', !savedResult.saved);
-    VoidFeedback.show(saveConfirmationText, savedResult.saved
-      ? 'Saved in IndexedDB. See Controls for cloud sync status.'
-      : 'Could not save on this device. Your answer is still here.', { type: savedResult.saved ? 'success' : 'error' });
+    showSaveStatus(savedResult.saved, savedResult.record);
     VoidFeedback.clear(dictationFeedback);
     VoidFeedback.clear(voiceFeedback);
     homePage.classList.add('is-revealed');
@@ -819,7 +971,8 @@ if (homePage) {
     questionInput.value = '';
     questionInput.placeholder = 'Type your question here';
     saveConfirmation.classList.remove('is-save-failed');
-    saveConfirmationText.textContent = 'Saved on this device';
+    savedRecordId = null;
+    saveConfirmationText.textContent = '';
     VoidFeedback.clear(voiceFeedback);
     VoidFeedback.clear(dictationFeedback);
     questionInput.focus();
@@ -1449,11 +1602,14 @@ if (controlPage) {
   });
 
   const clearHistory = async () => {
+    const clearLabel = clearHistoryButton.querySelector('.clear-history-action > span');
     clearHistoryButton.disabled = true;
+    clearHistoryButton.setAttribute('aria-busy', 'true');
+    clearLabel.textContent = 'Clearing…';
     try {
       await window.VoidHistory.clear();
       historyCount.textContent = '0 entries';
-      VoidFeedback.show(memoryFeedback, 'History cleared locally. Deletions will sync with Firebase.', { type: 'success' });
+      VoidFeedback.show(memoryFeedback, syncedLater('History cleared'), { type: 'success' });
     } catch (error) {
       VoidFeedback.show(memoryFeedback, `History could not be cleared: ${error.message}`, {
         type: 'error',
@@ -1461,13 +1617,15 @@ if (controlPage) {
       });
     } finally {
       clearHistoryButton.disabled = false;
+      clearHistoryButton.removeAttribute('aria-busy');
+      clearLabel.textContent = 'Clear history…';
     }
   };
 
   clearHistoryButton.addEventListener('click', async () => {
     const confirmed = await VoidFeedback.confirm({
       title: 'Clear all history?',
-      message: 'Every saved question and decision will be removed from this device now and from Firebase when you are connected. This cannot be undone.',
+      message: `Every saved question and decision will be removed from this device now${cloudRemoval}. This cannot be undone.`,
       confirmLabel: 'Clear history',
       destructive: true,
       returnFocus: clearHistoryButton,

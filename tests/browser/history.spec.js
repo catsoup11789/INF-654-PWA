@@ -8,7 +8,7 @@ test('online CRUD, offline CRUD and reconnect preserve IDs and do not duplicate 
   await expect(page.locator('[data-offline-readiness]')).toHaveText('Saved for offline use');
   await page.locator('#question').fill('Browser online decision?');
   await page.locator('.consult-btn').click();
-  await expect(page.locator('#save-confirmation')).toContainText('Saved in IndexedDB');
+  await expect(page.locator('#save-confirmation')).toHaveText(/Saved (on this device|and synced)/);
   await expect(page.locator('.sync-notice')).toContainText('All changes synced');
   const id = await page.evaluate(() => window.VoidHistory.list().find((entry) => entry.question === 'Browser online decision?').id);
 
@@ -35,7 +35,7 @@ test('online CRUD, offline CRUD and reconnect preserve IDs and do not duplicate 
   await page.goto('/index.html');
   await page.locator('#question').fill('Browser offline decision?');
   await page.locator('.consult-btn').click();
-  await expect(page.locator('#save-confirmation')).toContainText('Saved in IndexedDB');
+  await expect(page.locator('#save-confirmation')).toHaveText(/Saved (on this device|and synced)/);
   const offlineId = await page.evaluate(() => window.VoidHistory.list().find((entry) => entry.question === 'Browser offline decision?').id);
   await page.goto('/history.html');
   await expect(page.locator('.log-count')).toContainText('02');

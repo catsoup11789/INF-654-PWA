@@ -7,7 +7,7 @@ const askAndSave = async (page, question) => {
   await page.goto(`${BASE_URL}/index.html`);
   await page.locator('#question').fill(question);
   await page.locator('.consult-btn').click();
-  await expect(page.locator('#save-confirmation')).toContainText('Saved in IndexedDB');
+  await expect(page.locator('#save-confirmation')).toHaveText(/Saved (on this device|and synced)/);
 };
 
 test('signed-out visitors are sent to sign in, and the form explains what to fix', async ({ page }) => {

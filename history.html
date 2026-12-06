@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#020307" />
-    <meta name="description" content="The Void decision history, saved offline and synchronized with Firebase." />
+    <meta name="description" content="The Void decision history, saved offline and synced to your account." />
     <title>The Void | History Log</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/png" href="assets/icons/the-void-icon-192.png" />
@@ -77,16 +77,13 @@
               <span class="log-count">Loading history...</span>
               <span class="storage-status">
                 <img src="assets/images/history-storage.svg" alt="" />
-                <span>IndexedDB + Firebase</span>
+                <span class="storage-status-text"></span>
               </span>
             </div>
 
             <p class="history-storage-error" id="history-storage-error" hidden></p>
 
-            <section class="history-day saved-history-day" id="saved-history-day" aria-labelledby="saved-history-label" hidden>
-              <h2 id="saved-history-label" class="day-label">Saved decisions</h2>
-              <div class="entry-list" id="saved-history-entries"></div>
-            </section>
+            <div class="history-days" id="saved-history-days"></div>
 
             <p class="end-of-log">End of log. A mercifully short read.</p>
           </section>

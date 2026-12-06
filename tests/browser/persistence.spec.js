@@ -11,7 +11,7 @@ test('history and offline operations survive restarting the browser with the sam
     await context.setOffline(true);
     await page.locator('#question').fill('Keep this after restart?');
     await page.locator('.consult-btn').click();
-    await expect(page.locator('#save-confirmation')).toContainText('Saved in IndexedDB');
+    await expect(page.locator('#save-confirmation')).toHaveText(/Saved (on this device|and synced)/);
     const id = await page.evaluate(() => window.VoidHistory.list()[0].id);
     await context.close();
     context = await playwright[browserName].launchPersistentContext(profile, { headless: true, offline: true });
@@ -36,7 +36,7 @@ test('tabs refresh shared records and cloud failures keep local edits retryable'
   await signUp(page);
   await page.locator('#question').fill('Shared tab decision?');
   await page.locator('.consult-btn').click();
-  await expect(page.locator('#save-confirmation')).toContainText('Saved in IndexedDB');
+  await expect(page.locator('#save-confirmation')).toHaveText(/Saved (on this device|and synced)/);
   await page.goto('/history.html');
   await expect(page.locator('.sync-notice')).toContainText('All changes synced');
   const second = await context.newPage();

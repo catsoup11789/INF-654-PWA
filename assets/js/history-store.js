@@ -16,10 +16,28 @@ export class HistoryStore {
     this.notify = notify;
     this.records = [];
     this.pendingCount = 0;
+    this.outbox = new Map();
+    // Changes the cloud permanently rejected, by ID, with the revision that failed and why.
+    this.failures = new Map();
+  }
+
+  get failedCount() {
+    return this.failures.size;
+  }
+
+  // 'pending' waits for upload, 'failed' was rejected by the cloud, 'synced' matches the cloud.
+  syncState(id) {
+    const revision = this.outbox.get(id);
+    if (revision === undefined) return 'synced';
+    return this.failures.get(id)?.revision === revision ? 'failed' : 'pending';
+  }
+
+  retryFailed() {
+    this.failures.clear();
   }
 
   async open(legacyStorage, seeds) {
-    if (!this.indexedDB) throw new Error('IndexedDB is unavailable. Enable browser storage to save history.');
+    if (!this.indexedDB) throw new Error('Browser storage is unavailable. Allow this site to store data to save history.');
     const request = this.indexedDB.open(this.name, 1);
     request.onupgradeneeded = () => {
       const db = request.result;
@@ -87,13 +105,18 @@ export class HistoryStore {
 
   async refresh() {
     const tx = this.db.transaction(['records', 'outbox']);
-    const [records, count] = await Promise.all([
+    const [records, outbox] = await Promise.all([
       requestResult(tx.objectStore('records').getAll()),
-      requestResult(tx.objectStore('outbox').count()),
+      requestResult(tx.objectStore('outbox').getAll()),
     ]);
     this.records = records.filter((entry) => !entry.deleted)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
-    this.pendingCount = count;
+    this.outbox = new Map(outbox.map((entry) => [entry.id, entry.revision]));
+    this.pendingCount = outbox.length;
+    // A newer edit, or an upload from another tab, replaces a failed revision.
+    for (const [id, failure] of this.failures) {
+      if (this.outbox.get(id) !== failure.revision) this.failures.delete(id);
+    }
     this.notify('change');
     return this.records;
   }
@@ -107,6 +130,8 @@ export class HistoryStore {
     this.db = null;
     this.records = [];
     this.pendingCount = 0;
+    this.outbox = new Map();
+    this.failures.clear();
   }
 
   async mutate(id, transform) {
@@ -198,11 +223,21 @@ export class HistoryStore {
   }
 
   async synchronize(remote, online = () => true) {
+    const retryable = async () => (await this.pending())
+      .filter((record) => this.failures.get(record.id)?.revision !== record.revision);
     let pending;
-    while (online() && (pending = await this.pending()).length) {
+    while (online() && (pending = await retryable()).length) {
       for (const record of pending) {
         if (!online()) return;
-        await remote.put(record);
+        try {
+          await remote.put(record);
+        } catch (error) {
+          // A change the cloud will never accept must not block every later change.
+          if (!error.permanent) throw error;
+          this.failures.set(record.id, { revision: record.revision, message: error.message });
+          continue;
+        }
+        this.failures.delete(record.id);
         await this.acknowledge(record);
       }
     }
