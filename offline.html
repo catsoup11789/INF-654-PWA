@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="assets/css/offline.css" />
     <script defer src="assets/js/firebase-config.js"></script>
     <script defer src="assets/js/storage.bundle.js"></script>
+    <script defer src="assets/js/feedback.js"></script>
     <script defer src="assets/js/app.js"></script>
   </head>
   <body class="void-offline">
@@ -72,7 +73,7 @@
               <h1 id="offline-title"><span>Even the void</span><span>has dead zones.</span></h1>
             </div>
             <p class="offline-message">You're offline, and this page wasn't saved on your device. Reconnect, then try again.</p>
-            <p class="offline-online-message" id="offline-online-message" role="status" aria-live="polite" hidden>You appear to be back online. Try this page again.</p>
+            <p class="offline-online-message" id="offline-online-message" hidden>You appear to be back online. Try this page again.</p>
             <div class="offline-actions">
               <div class="offline-retry">
                 <button class="offline-retry-button" type="button">

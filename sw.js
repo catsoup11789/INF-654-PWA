@@ -1,4 +1,4 @@
-const CACHE_NAME = 'the-void-cache-v15';
+const CACHE_NAME = 'the-void-cache-v16';
 const READINESS_MARKER = '__void_offline_readiness__';
 const CORE_ASSETS = [
   './index.html',
@@ -14,6 +14,7 @@ const CORE_ASSETS = [
   './assets/css/control.css',
   './assets/css/about.css',
   './assets/css/offline.css',
+  './assets/js/feedback.js',
   './assets/js/app.js',
   './assets/js/firebase-config.js',
   './assets/js/storage.bundle.js',

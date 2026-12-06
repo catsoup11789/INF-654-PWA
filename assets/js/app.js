@@ -1,5 +1,5 @@
 (async () => {
-const OFFLINE_CACHE_NAME = 'the-void-cache-v15';
+const OFFLINE_CACHE_NAME = 'the-void-cache-v16';
 const OFFLINE_READINESS_MARKER = '__void_offline_readiness__';
 const statusPills = [...document.querySelectorAll('[data-app-status]')];
 
@@ -224,8 +224,6 @@ const syncNotice = document.createElement('div');
 syncNotice.className = 'sync-notice';
 const showRoutineSyncStatus = document.body.classList.contains('void-controls');
 syncNotice.hidden = !showRoutineSyncStatus;
-syncNotice.setAttribute('role', 'status');
-syncNotice.setAttribute('aria-live', 'polite');
 const syncMessage = document.createElement('span');
 syncMessage.textContent = 'Opening history storage...';
 const syncRetry = document.createElement('button');
@@ -235,9 +233,13 @@ syncRetry.addEventListener('click', () => void window.VoidHistory.sync());
 syncNotice.append(syncMessage, syncRetry);
 document.querySelector('main')?.prepend(syncNotice);
 const showSyncStatus = (state) => {
-  syncMessage.textContent = state.message;
+  const changed = syncMessage.textContent !== state.message;
   syncNotice.classList.toggle('has-error', state.error);
   syncNotice.hidden = !showRoutineSyncStatus && !state.error;
+  VoidFeedback.show(syncMessage, state.message, {
+    type: state.error ? 'error' : 'info',
+    announce: changed && !syncNotice.hidden,
+  });
 };
 window.addEventListener('voidsyncstatus', (event) => showSyncStatus(event.detail));
 
@@ -283,6 +285,14 @@ const readControlSettings = () => {
   }
 };
 
+// The Controls switch defaults to on, matching its initial checked state.
+const prefersReducedMotion = () => readControlSettings().reduceMotion !== false
+  || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const applyReducedMotion = () => {
+  document.documentElement.toggleAttribute('data-reduce-motion', readControlSettings().reduceMotion !== false);
+};
+applyReducedMotion();
+
 
 const supportsHapticFeedback = () => (
   typeof navigator.vibrate === 'function'
@@ -314,10 +324,10 @@ const renderHistory = () => {
   const savedHistoryCount = savedEntries.length;
   savedHistoryList.replaceChildren();
 
-  storageError.hidden = !historyStorageUnavailable;
-  if (historyStorageUnavailable) {
-    storageError.textContent = 'History storage is unavailable. Existing saved entries have not been confirmed as deleted.';
+  if (historyStorageUnavailable && storageError.hidden) {
+    VoidFeedback.show(storageError, 'History storage is unavailable. Existing saved entries have not been confirmed as deleted.', { type: 'error' });
   }
+  storageError.hidden = !historyStorageUnavailable;
 
   savedHistoryDay.hidden = savedEntries.length === 0;
 
@@ -413,7 +423,7 @@ const renderHistory = () => {
     selectedAnswer.textContent = entry.dataset.answer;
     selectedCommentary.textContent = entry.dataset.commentary;
     selectedCommentary.hidden = !entry.dataset.commentary;
-    historyVoiceFeedback.textContent = '';
+    VoidFeedback.clear(historyVoiceFeedback);
     stopReading();
   };
 
@@ -441,7 +451,7 @@ const renderHistory = () => {
     }
 
     if (!('speechSynthesis' in window) || !window.speechSynthesis) {
-      historyVoiceFeedback.textContent = VOICE_UNAVAILABLE_MESSAGE;
+      VoidFeedback.show(historyVoiceFeedback, VOICE_UNAVAILABLE_MESSAGE, { type: 'error' });
       return;
     }
 
@@ -453,7 +463,7 @@ const renderHistory = () => {
     const commentary = selectedCommentary.hidden ? '' : ` ${selectedCommentary.textContent}`;
     const reading = speakFlatMarvin(`${selectedAnswer.textContent}${commentary}`);
     if (!reading) {
-      historyVoiceFeedback.textContent = VOICE_UNAVAILABLE_MESSAGE;
+      VoidFeedback.show(historyVoiceFeedback, VOICE_UNAVAILABLE_MESSAGE, { type: 'error' });
       return;
     }
 
@@ -461,16 +471,16 @@ const renderHistory = () => {
     reading.onerror = (event) => {
       stopReading();
       if (event.error !== 'canceled' && event.error !== 'interrupted') {
-        historyVoiceFeedback.textContent = VOICE_UNAVAILABLE_MESSAGE;
+        VoidFeedback.show(historyVoiceFeedback, VOICE_UNAVAILABLE_MESSAGE, { type: 'error' });
       }
     };
 
     try {
       readAloudButton.setAttribute('aria-pressed', 'true');
       readAloudLabel.textContent = 'Stop reading';
-      historyVoiceFeedback.textContent = '';
+      VoidFeedback.clear(historyVoiceFeedback);
     } catch {
-      historyVoiceFeedback.textContent = VOICE_UNAVAILABLE_MESSAGE;
+      VoidFeedback.show(historyVoiceFeedback, VOICE_UNAVAILABLE_MESSAGE, { type: 'error' });
     }
   };
 };
@@ -487,12 +497,47 @@ if (historyPage) {
     editor.elements.question.value = record.question;
     editor.elements.answer.value = record.answer;
     editor.elements.commentary.value = record.commentary;
+    clearFieldErrors();
+    VoidFeedback.clear(editFeedback);
     editor.hidden = false;
     editor.elements.question.focus();
   };
-  historyPage.querySelector('#cancel-history-edit').onclick = () => { editor.hidden = true; };
+  const editButton = historyPage.querySelector('#edit-history');
+  const requiredFields = [
+    [editor.elements.question, historyPage.querySelector('#edit-question-error'), 'Enter a question.'],
+    [editor.elements.answer, historyPage.querySelector('#edit-answer-error'), 'Enter an answer.'],
+  ];
+  const clearFieldErrors = () => {
+    requiredFields.forEach(([field, error]) => {
+      field.removeAttribute('aria-invalid');
+      field.removeAttribute('aria-describedby');
+      error.hidden = true;
+      error.textContent = '';
+    });
+  };
+  const validateEditor = () => {
+    clearFieldErrors();
+    const invalid = requiredFields.filter(([field]) => !field.value.trim());
+    invalid.forEach(([field, error, message]) => {
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-describedby', error.id);
+      error.textContent = message;
+      error.hidden = false;
+    });
+    if (invalid.length) {
+      invalid[0][0].focus();
+      VoidFeedback.show(editFeedback, `Changes not saved. ${invalid.map(([, , message]) => message).join(' ')}`, { type: 'error' });
+    }
+    return invalid.length === 0;
+  };
+  historyPage.querySelector('#cancel-history-edit').onclick = () => {
+    editor.hidden = true;
+    clearFieldErrors();
+    editButton.focus();
+  };
   editor.onsubmit = async (event) => {
     event.preventDefault();
+    if (!validateEditor()) return;
     const button = editor.querySelector('[type="submit"]');
     button.disabled = true;
     try {
@@ -502,23 +547,41 @@ if (historyPage) {
         commentary: editor.elements.commentary.value,
       });
       editor.hidden = true;
-      editFeedback.textContent = 'Decision updated locally. Cloud sync status is available in Controls.';
+      editButton.focus();
+      VoidFeedback.show(editFeedback, 'Decision updated locally. Cloud sync status is available in Controls.', { type: 'success' });
     } catch (error) {
-      editFeedback.textContent = `Could not update decision: ${error.message}`;
+      VoidFeedback.show(editFeedback, `Could not update decision: ${error.message}`, {
+        type: 'error',
+        action: { label: 'Try again', onClick: () => editor.requestSubmit() },
+      });
     } finally { button.disabled = false; }
   };
-  historyPage.querySelector('#delete-history').onclick = async () => {
-    const id = selectedRecordId;
-    if (!id || !window.confirm('Delete this decision locally and from Firebase when connected?')) return;
+  const deleteRecord = async (id) => {
     const button = historyPage.querySelector('#delete-history');
     button.disabled = true;
     try {
       await window.VoidHistory.remove(id);
       editor.hidden = true;
-      editFeedback.textContent = 'Decision deleted locally. Deletion will sync with Firebase.';
+      historyPage.querySelector('.history-entry.is-selected')?.focus();
+      VoidFeedback.show(editFeedback, 'Decision deleted locally. Deletion will sync with Firebase.', { type: 'success' });
     } catch (error) {
-      editFeedback.textContent = `Could not delete decision: ${error.message}`;
+      VoidFeedback.show(editFeedback, `Could not delete decision: ${error.message}`, {
+        type: 'error',
+        action: { label: 'Try again', onClick: () => void deleteRecord(id) },
+      });
     } finally { button.disabled = false; }
+  };
+  historyPage.querySelector('#delete-history').onclick = async () => {
+    const id = selectedRecordId;
+    if (!id) return;
+    const confirmed = await VoidFeedback.confirm({
+      title: 'Delete this decision?',
+      message: 'It will be removed from this device now and from Firebase when you are connected. This cannot be undone.',
+      confirmLabel: 'Delete decision',
+      destructive: true,
+      returnFocus: historyPage.querySelector('#delete-history'),
+    });
+    if (confirmed) await deleteRecord(id);
   };
 }
 
@@ -681,15 +744,14 @@ if (homePage) {
     verdictCommentary.textContent = verdict.commentary;
     answerTimestamp.textContent = formatAnswerTimestamp(createdAt);
     saveConfirmation.classList.toggle('is-save-failed', !savedResult.saved);
-    saveConfirmationText.textContent = savedResult.saved
+    VoidFeedback.show(saveConfirmationText, savedResult.saved
       ? 'Saved in IndexedDB. See Controls for cloud sync status.'
-      : 'Could not save on this device. Your answer is still here.';
-    dictationFeedback.textContent = '';
-    voiceFeedback.textContent = '';
+      : 'Could not save on this device. Your answer is still here.', { type: savedResult.saved ? 'success' : 'error' });
+    VoidFeedback.clear(dictationFeedback);
+    VoidFeedback.clear(voiceFeedback);
     homePage.classList.add('is-revealed');
     triggerHapticFeedback();
-    const reduceMotion = readControlSettings().reduceMotion;
-    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
     return true;
   };
 
@@ -704,7 +766,7 @@ if (homePage) {
     updateConnectionCopy(event.detail.state);
     if (event.detail.state === 'Offline' && activeRecognition) {
       activeRecognition.abort();
-      dictationFeedback.textContent = 'Voice input unavailable offline. Type your question instead.';
+      VoidFeedback.show(dictationFeedback, 'Voice input unavailable offline. Type your question instead.', { type: 'error' });
     }
   });
 
@@ -719,14 +781,14 @@ if (homePage) {
     questionInput.placeholder = 'Type your question here';
     saveConfirmation.classList.remove('is-save-failed');
     saveConfirmationText.textContent = 'Saved on this device';
-    voiceFeedback.textContent = '';
-    dictationFeedback.textContent = '';
+    VoidFeedback.clear(voiceFeedback);
+    VoidFeedback.clear(dictationFeedback);
     questionInput.focus();
   });
 
   const showVoiceUnavailable = () => {
     resetReadAloudButton();
-    voiceFeedback.textContent = VOICE_UNAVAILABLE_MESSAGE;
+    VoidFeedback.show(voiceFeedback, VOICE_UNAVAILABLE_MESSAGE, { type: 'error' });
   };
 
   readAloudButton.addEventListener('click', async () => {
@@ -761,7 +823,7 @@ if (homePage) {
       };
       readAloudButton.setAttribute('aria-pressed', 'true');
       readAloudLabel.textContent = 'Stop reading';
-      voiceFeedback.textContent = '';
+      VoidFeedback.clear(voiceFeedback);
     } catch {
       showVoiceUnavailable();
     }
@@ -781,7 +843,7 @@ if (homePage) {
       return;
     }
 
-    dictationFeedback.textContent = '';
+    VoidFeedback.clear(dictationFeedback);
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     const isOffline = connectionState === 'Offline' || navigator.onLine === false;
     const supportsLocalRecognition = Boolean(Recognition && Recognition.prototype
@@ -789,12 +851,12 @@ if (homePage) {
     let useLocalProcessing = isOffline;
 
     if (isOffline && !supportsLocalRecognition) {
-      dictationFeedback.textContent = offlineRecognitionMessage;
+      VoidFeedback.show(dictationFeedback, offlineRecognitionMessage, { type: 'error' });
       return;
     }
 
     if (!Recognition) {
-      dictationFeedback.textContent = 'Speech recognition is not supported here. Type your question instead.';
+      VoidFeedback.show(dictationFeedback, 'Speech recognition is not supported here. Type your question instead.', { type: 'error' });
       return;
     }
 
@@ -808,7 +870,7 @@ if (homePage) {
     };
 
     if (isOffline && !(await ensureLocalRecognitionAvailable())) {
-      dictationFeedback.textContent = offlineRecognitionMessage;
+      VoidFeedback.show(dictationFeedback, offlineRecognitionMessage, { type: 'error' });
       return;
     }
 
@@ -816,18 +878,18 @@ if (homePage) {
       try {
         const microphonePermission = await navigator.permissions.query({ name: 'microphone' });
         if (microphonePermission.state === 'denied') {
-          dictationFeedback.textContent = 'Microphone access denied. Allow it in site settings or type your question.';
+          VoidFeedback.show(dictationFeedback, 'Microphone access denied. Allow it in site settings or type your question.', { type: 'error' });
           return;
         }
       } catch {
-        dictationFeedback.textContent = '';
+        VoidFeedback.clear(dictationFeedback);
       }
     }
 
     const offlineBeforeStart = connectionState === 'Offline' || navigator.onLine === false;
     if (offlineBeforeStart && !useLocalProcessing) {
       if (!supportsLocalRecognition || !(await ensureLocalRecognitionAvailable())) {
-        dictationFeedback.textContent = offlineRecognitionMessage;
+        VoidFeedback.show(dictationFeedback, offlineRecognitionMessage, { type: 'error' });
         return;
       }
       useLocalProcessing = true;
@@ -845,7 +907,7 @@ if (homePage) {
       recognition.onstart = () => {
         dictationLabel.textContent = 'Listening...';
         dictationButton.setAttribute('aria-pressed', 'true');
-        dictationFeedback.textContent = 'Listening. Your typed question will be kept.';
+        VoidFeedback.show(dictationFeedback, 'Listening. Your typed question will be kept.', { type: 'info' });
       };
       recognition.onresult = (event) => {
         const transcript = event.results?.[0]?.[0]?.transcript?.trim();
@@ -853,18 +915,18 @@ if (homePage) {
           const existingQuestion = questionInput.value.trim();
           questionInput.value = [existingQuestion, transcript].filter(Boolean).join(' ');
           questionInput.dispatchEvent(new Event('input', { bubbles: true }));
-          dictationFeedback.textContent = 'Voice input added. Your question is ready to edit.';
+          VoidFeedback.show(dictationFeedback, 'Voice input added. Your question is ready to edit.', { type: 'success' });
         }
       };
       recognition.onerror = (event) => {
         if (connectionState === 'Offline' || navigator.onLine === false) {
-          dictationFeedback.textContent = offlineRecognitionMessage;
+          VoidFeedback.show(dictationFeedback, offlineRecognitionMessage, { type: 'error' });
         } else if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          dictationFeedback.textContent = 'Microphone access denied. Allow it in site settings or type your question.';
+          VoidFeedback.show(dictationFeedback, 'Microphone access denied. Allow it in site settings or type your question.', { type: 'error' });
         } else if (event.error === 'network') {
-          dictationFeedback.textContent = 'Voice recognition could not connect. Your typed question is still here.';
+          VoidFeedback.show(dictationFeedback, 'Voice recognition could not connect. Your typed question is still here.', { type: 'error' });
         } else {
-          dictationFeedback.textContent = 'Voice input failed. Your typed question is still here.';
+          VoidFeedback.show(dictationFeedback, 'Voice input failed. Your typed question is still here.', { type: 'error' });
         }
       };
       recognition.onend = () => {
@@ -877,9 +939,9 @@ if (homePage) {
     } catch {
       activeRecognition = null;
       resetDictationButton();
-      dictationFeedback.textContent = isOffline
+      VoidFeedback.show(dictationFeedback, isOffline
         ? offlineRecognitionMessage
-        : 'Voice input failed. Your typed question is still here.';
+        : 'Voice input failed. Your typed question is still here.', { type: 'error' });
     }
   };
 
@@ -932,7 +994,7 @@ if (homePage) {
   window.addEventListener('voidconnectionchange', (event) => {
     if (event.detail.state === 'Offline' && activeRecognition) {
       activeRecognition.abort();
-      dictationFeedback.textContent = offlineRecognitionMessage;
+      VoidFeedback.show(dictationFeedback, offlineRecognitionMessage, { type: 'error' });
     }
   });
 }
@@ -975,7 +1037,7 @@ if (controlPage) {
     const count = getHistoryCount();
     if (count === null) {
       historyCount.textContent = 'Unavailable';
-      memoryFeedback.textContent = 'History storage is unavailable. Existing entries have not been confirmed as deleted.';
+      VoidFeedback.show(memoryFeedback, 'History storage is unavailable. Existing entries have not been confirmed as deleted.', { type: 'error' });
       return;
     }
     historyCount.textContent = `${count} ${count === 1 ? 'entry' : 'entries'}`;
@@ -1128,7 +1190,7 @@ if (controlPage) {
       try {
         localStorage.removeItem('void-motion-enabled');
       } catch {
-        memoryFeedback.textContent = 'Motion permission is denied. Update this site’s browser settings.';
+        VoidFeedback.show(memoryFeedback, 'Motion permission is denied. Update this site’s browser settings.', { type: 'error' });
       }
       setMotionStatus('Denied', 'Motion permission is denied. Allow it in browser settings; internet access is not required.');
     } else if (motionPermission.state === 'unsupported') {
@@ -1136,7 +1198,7 @@ if (controlPage) {
       try {
         previouslyEnabled = localStorage.getItem('void-motion-enabled') === 'true';
       } catch {
-        memoryFeedback.textContent = 'Motion settings are unavailable in this browser.';
+        VoidFeedback.show(memoryFeedback, 'Motion settings are unavailable in this browser.', { type: 'error' });
       }
       setMotionStatus(
         previouslyEnabled ? 'Status unavailable' : 'Not enabled',
@@ -1153,7 +1215,7 @@ if (controlPage) {
           localStorage.removeItem('void-motion-enabled');
         }
       } catch {
-        memoryFeedback.textContent = 'Motion settings are unavailable in this browser.';
+        VoidFeedback.show(memoryFeedback, 'Motion settings are unavailable in this browser.', { type: 'error' });
       }
       setMotionStatus(
         motionEnabled ? 'Enabled' : 'Not enabled',
@@ -1175,7 +1237,7 @@ if (controlPage) {
         hapticFeedback: settings.hapticFeedback ?? true,
       }));
     } catch {
-      memoryFeedback.textContent = 'Settings could not be saved in this browser.';
+      VoidFeedback.show(memoryFeedback, 'Settings could not be saved in this browser.', { type: 'error' });
     }
   };
 
@@ -1227,6 +1289,7 @@ if (controlPage) {
   [reduceMotion, voicePlayback].forEach((input) => {
     input.addEventListener('change', saveSettings);
   });
+  reduceMotion.addEventListener('change', applyReducedMotion);
 
 
   voicePlayback.addEventListener('change', updateVoicePlaybackStatus);
@@ -1250,7 +1313,7 @@ if (controlPage) {
         const permission = await DeviceMotionEvent.requestPermission();
         if (permission !== 'granted') {
           setMotionStatus('Denied', 'Motion permission is denied. Allow it in browser settings; internet access is not required.');
-          memoryFeedback.textContent = 'Motion permission denied. Consult the void still works.';
+          VoidFeedback.show(memoryFeedback, 'Motion permission denied. Consult the void still works.', { type: 'error' });
           return;
         }
         permissionGrantedByRequest = true;
@@ -1259,33 +1322,33 @@ if (controlPage) {
       const permission = await getPermissionState('accelerometer');
       if (permission.state === 'denied') {
         setMotionStatus('Denied', 'Motion permission is denied. Allow it in browser settings; internet access is not required.');
-        memoryFeedback.textContent = 'Motion permission denied. Consult the void still works.';
+        VoidFeedback.show(memoryFeedback, 'Motion permission denied. Consult the void still works.', { type: 'error' });
         return;
       }
 
       if (permission.state === 'prompt' && !permissionGrantedByRequest) {
         localStorage.removeItem('void-motion-enabled');
         setMotionStatus('Not enabled', 'Grant motion permission in this site’s browser settings. Internet access is not required.');
-        memoryFeedback.textContent = 'Motion permission needs approval in this site’s browser settings.';
+        VoidFeedback.show(memoryFeedback, 'Motion permission needs approval in this site’s browser settings.', { type: 'info' });
         return;
       }
 
       localStorage.setItem('void-motion-enabled', 'true');
       if (permission.state === 'unsupported' && !permissionGrantedByRequest) {
         setMotionStatus('Status unavailable', 'Motion preference is on, but this browser cannot verify permission. Shaking works if sensor events are delivered.');
-        memoryFeedback.textContent = 'Motion preference saved. The browser could not verify sensor permission.';
+        VoidFeedback.show(memoryFeedback, 'Motion preference saved. The browser could not verify sensor permission.', { type: 'info' });
       } else {
         setMotionStatus('Enabled', 'Motion is enabled. Shaking works without a connection.');
-        memoryFeedback.textContent = 'Motion enabled for this device. No connection is needed.';
+        VoidFeedback.show(memoryFeedback, 'Motion enabled for this device. No connection is needed.', { type: 'success' });
       }
     } catch {
       const permission = await getPermissionState('accelerometer');
       if (permission.state === 'denied') {
         setMotionStatus('Denied', 'Motion permission is denied. Allow it in browser settings; internet access is not required.');
-        memoryFeedback.textContent = 'Motion permission denied. Consult the void still works.';
+        VoidFeedback.show(memoryFeedback, 'Motion permission denied. Consult the void still works.', { type: 'error' });
       } else {
         setMotionStatus('Status unavailable', 'Motion permission could not be verified. Consult the void still works.');
-        memoryFeedback.textContent = 'Motion access could not be verified. Consult the void still works.';
+        VoidFeedback.show(memoryFeedback, 'Motion access could not be verified. Consult the void still works.', { type: 'error' });
       }
     }
   });
@@ -1297,6 +1360,7 @@ if (controlPage) {
 
     offlineSetupRetryButton.disabled = true;
     offlineRetryCopy.textContent = 'Retrying offline setup...';
+    VoidFeedback.announce('Retrying offline setup...');
     setOfflineReadiness('Saving...');
 
     try {
@@ -1334,10 +1398,10 @@ if (controlPage) {
       if (!await verifyOfflineReadiness(registration)) {
         throw new Error('Offline app shell verification failed.');
       }
-      memoryFeedback.textContent = 'Offline setup verified.';
+      VoidFeedback.show(memoryFeedback, 'Offline setup verified.', { type: 'success' });
     } catch {
       setOfflineReadiness('Offline setup incomplete.');
-      memoryFeedback.textContent = 'Offline setup could not be completed. Your online features are unchanged.';
+      VoidFeedback.show(memoryFeedback, 'Offline setup could not be completed. Your online features are unchanged.', { type: 'error' });
     } finally {
       offlineSetupRetryButton.disabled = false;
       offlineRetryCopy.textContent = 'Offline setup is incomplete. Reconnect and retry saving the core experience.';
@@ -1345,18 +1409,31 @@ if (controlPage) {
     }
   });
 
-  clearHistoryButton.addEventListener('click', async () => {
-    if (!window.confirm('Clear all known questions and decisions locally and from Firebase when connected?')) {
-      return;
-    }
-
+  const clearHistory = async () => {
+    clearHistoryButton.disabled = true;
     try {
       await window.VoidHistory.clear();
       historyCount.textContent = '0 entries';
-      memoryFeedback.textContent = 'History cleared locally. Deletions will sync with Firebase.';
+      VoidFeedback.show(memoryFeedback, 'History cleared locally. Deletions will sync with Firebase.', { type: 'success' });
     } catch (error) {
-      memoryFeedback.textContent = `History could not be cleared: ${error.message}`;
+      VoidFeedback.show(memoryFeedback, `History could not be cleared: ${error.message}`, {
+        type: 'error',
+        action: { label: 'Try again', onClick: () => void clearHistory() },
+      });
+    } finally {
+      clearHistoryButton.disabled = false;
     }
+  };
+
+  clearHistoryButton.addEventListener('click', async () => {
+    const confirmed = await VoidFeedback.confirm({
+      title: 'Clear all history?',
+      message: 'Every saved question and decision will be removed from this device now and from Firebase when you are connected. This cannot be undone.',
+      confirmLabel: 'Clear history',
+      destructive: true,
+      returnFocus: clearHistoryButton,
+    });
+    if (confirmed) await clearHistory();
   });
 }
 
@@ -1445,19 +1522,28 @@ if (offlinePage) {
 
   void configureBackAction();
 
+  const setOnlineMessageVisible = (visible) => {
+    if (visible && onlineMessage.hidden) {
+      VoidFeedback.announce(onlineMessage.textContent);
+    }
+    onlineMessage.hidden = !visible;
+  };
+
   window.addEventListener('voidconnectionprobe', (event) => {
-    onlineMessage.hidden = event.detail.online !== true;
+    setOnlineMessageVisible(event.detail.online === true);
   });
 
   window.addEventListener('voidconnectionchange', (event) => {
-    onlineMessage.hidden = event.detail.state !== 'Online';
+    setOnlineMessageVisible(event.detail.state === 'Online');
   });
 }
 })().catch((error) => {
   console.error('Application initialization failed:', error);
   const message = document.createElement('p');
   message.className = 'sync-notice has-error';
-  message.setAttribute('role', 'alert');
-  message.textContent = `The app could not initialize: ${error.message} Reload to retry.`;
   document.querySelector('main')?.prepend(message);
+  VoidFeedback.show(message, `The app could not initialize: ${error.message}`, {
+    type: 'error',
+    action: { label: 'Reload', onClick: () => window.location.reload() },
+  });
 });

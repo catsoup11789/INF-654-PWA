@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="assets/css/control.css" />
     <script defer src="assets/js/firebase-config.js"></script>
     <script defer src="assets/js/storage.bundle.js"></script>
+    <script defer src="assets/js/feedback.js"></script>
     <script defer src="assets/js/app.js"></script>
   </head>
   <body class="void-controls">
@@ -59,7 +60,7 @@
               <span class="status-value" data-offline-readiness>Saving...</span>
             </span>
           </span>
-          <span class="status-announcer" data-status-announcer role="status" aria-live="polite" aria-atomic="true"></span>
+          <span class="status-announcer" data-status-announcer></span>
         </div>
       </header>
 
@@ -79,7 +80,7 @@
           <p>Consult the void is your primary trigger. Motion and haptics depend on device support and permissions; internet access is not required.</p>
         </section>
 
-        <section class="offline-setup-retry" id="offline-setup-retry" aria-live="polite" hidden>
+        <section class="offline-setup-retry" id="offline-setup-retry" hidden>
           <p>Offline setup is incomplete. Reconnect and retry saving the core experience.</p>
           <button class="retry-offline-setup" id="retry-offline-setup" type="button">Retry offline setup</button>
         </section>
@@ -125,7 +126,7 @@
                     </picture>
                     <h3 id="motion-access-title">Motion access</h3>
                   </div>
-                  <span class="permission-status" id="motion-status" role="status" aria-live="polite" aria-atomic="true">
+                  <span class="permission-status" id="motion-status">
                     <span class="desktop-status">Checking</span>
                     <span class="mobile-status">Checking</span>
                   </span>
@@ -150,12 +151,12 @@
                     </picture>
                     <h3 id="microphone-title">Microphone</h3>
                   </div>
-                  <span class="permission-status" id="microphone-status" role="status" aria-live="polite" aria-atomic="true">Checking</span>
+                  <span class="permission-status" id="microphone-status">Checking</span>
                 </div>
                 <p class="control-copy" id="microphone-guidance">Microphone permission is separate from speech-recognition support.</p>
                 <div class="permission-capability-row">
                   <span>Speech recognition support</span>
-                  <span id="speech-recognition-status" role="status" aria-live="polite" aria-atomic="true">Checking</span>
+                  <span id="speech-recognition-status">Checking</span>
                 </div>
                 <p class="control-copy" id="speech-recognition-guidance">Typing and Consult the void remain available regardless of voice support.</p>
                 <p class="recovery-steps" id="mic-recovery-steps" hidden>Browser address bar → Site settings → Microphone → Allow → Reload</p>
@@ -169,7 +170,7 @@
               <div class="setting-row">
                 <div class="setting-copy">
                   <label for="voice-playback">Voice playback</label>
-                  <p id="voice-playback-status" role="status" aria-live="polite" aria-atomic="true">Checking browser speech support.</p>
+                  <p id="voice-playback-status">Checking browser speech support.</p>
                 </div>
                 <label class="setting-switch" aria-label="Voice playback">
                   <input id="voice-playback" type="checkbox" role="switch" aria-label="Voice playback" checked />
@@ -180,7 +181,7 @@
               <div class="setting-row" id="haptic-setting-row">
                 <div class="setting-copy">
                   <label for="haptic-feedback">Haptic feedback</label>
-                  <p id="haptic-support-copy" role="status" aria-live="polite" aria-atomic="true">Checking device support.</p>
+                  <p id="haptic-support-copy">Checking device support.</p>
                 </div>
                 <label class="setting-switch" aria-label="Haptic feedback">
                   <input id="haptic-feedback" type="checkbox" role="switch" aria-label="Haptic feedback" checked />
@@ -204,7 +205,7 @@
                 <span class="history-count">Loading...</span>
               </button>
               <p class="control-copy">Clears known decisions from this device and Firebase. Offline deletions sync when reconnected. A rare chance to forget.</p>
-              <p class="memory-feedback" aria-live="polite"></p>
+              <p class="memory-feedback"></p>
             </div>
           </section>
         </div>

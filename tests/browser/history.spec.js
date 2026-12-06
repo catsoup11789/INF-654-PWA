@@ -40,8 +40,8 @@ test('online CRUD, offline CRUD and reconnect preserve IDs and do not duplicate 
   await page.goto('/history.html');
   await expect(page.locator('.log-count')).toContainText('07');
   await page.locator(`[data-id="${id}"]`).click();
-  page.once('dialog', (dialog) => dialog.accept());
   await page.locator('#delete-history').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete decision' }).click();
   await expect(page.locator(`[data-id="${id}"]`)).toHaveCount(0);
   await page.reload();
   await expect(page.locator(`[data-id="${id}"]`)).toHaveCount(0);
@@ -72,8 +72,8 @@ test('online CRUD, offline CRUD and reconnect preserve IDs and do not duplicate 
   expect(cloud.documents.find((document) => document.fields.id.stringValue === id).fields.answer.stringValue).toBe('Offline edited answer.');
   expect(cloud.documents.filter((document) => document.fields.id.stringValue === offlineId)).toHaveLength(1);
   await page.locator(`[data-id="${offlineId}"]`).click();
-  page.once('dialog', (dialog) => dialog.accept());
   await page.locator('#delete-history').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete decision' }).click();
   await expect(page.locator(`[data-id="${offlineId}"]`)).toHaveCount(0);
   await expect(page.locator('.sync-notice')).toContainText('All changes synced');
   expect(errors).toEqual([]);
@@ -92,8 +92,8 @@ test('local history remains usable without Firebase configuration and clear pers
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.locator('#selected-answer')).toHaveText('Local edit.');
   await page.goto('/control.html');
-  page.once('dialog', (dialog) => dialog.accept());
   await page.locator('.clear-history').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Clear history' }).click();
   await expect(page.locator('.history-count')).toHaveText('0 entries');
   await page.reload();
   await expect(page.locator('.history-count')).toHaveText('0 entries');

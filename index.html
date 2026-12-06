@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="assets/css/home.css" />
     <script defer src="assets/js/firebase-config.js"></script>
     <script defer src="assets/js/storage.bundle.js"></script>
+    <script defer src="assets/js/feedback.js"></script>
     <script defer src="assets/js/app.js"></script>
   </head>
   <body class="void-home">
@@ -104,7 +105,7 @@
               </div>
             </div>
 
-            <div class="submitted-question revealed-state" aria-live="polite">
+            <div class="submitted-question revealed-state">
               <p>You asked</p>
               <p id="submitted-question">Should I order pizza or cook tonight?</p>
             </div>
@@ -133,7 +134,7 @@
                   <span class="dictate-label">Dictate</span>
                 </button>
               </div>
-              <p class="dictation-feedback" id="dictation-feedback" role="status" aria-live="polite"></p>
+              <p class="dictation-feedback" id="dictation-feedback"></p>
             </div>
 
             <button class="consult-btn" type="button">
@@ -178,7 +179,7 @@
                   <span class="verdict-read-label">Read aloud</span>
                   <span class="verdict-duration">~ 6 sec</span>
                 </button>
-                <p class="voice-feedback" id="voice-feedback" role="status" aria-live="polite"></p>
+                <p class="voice-feedback" id="voice-feedback"></p>
               </div>
             </section>
 
@@ -187,7 +188,7 @@
                 <span>Ask another question</span>
                 <img src="assets/images/history-external-link.svg" alt="" />
               </button>
-              <div class="filed-confirmation" id="save-confirmation" role="status" aria-live="polite">
+              <div class="filed-confirmation" id="save-confirmation">
                 <picture>
                   <source media="(max-width: 620px)" srcset="assets/images/revealed-check-mobile.svg" />
                   <img src="assets/images/revealed-check-desktop.svg" alt="" />

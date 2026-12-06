@@ -22,4 +22,5 @@
   --glow-soft: rgba(255, 255, 255, 0.28);
   --glow-ring: rgba(255, 255, 255, 0.18);
   --hover-tint: rgba(255, 255, 255, 0.025);
+  --backdrop: rgba(0, 0, 0, 0.72);
 }

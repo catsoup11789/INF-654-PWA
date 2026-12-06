@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="assets/css/history.css" />
     <script defer src="assets/js/firebase-config.js"></script>
     <script defer src="assets/js/storage.bundle.js"></script>
+    <script defer src="assets/js/feedback.js"></script>
     <script defer src="assets/js/app.js"></script>
   </head>
   <body class="void-history">
@@ -80,7 +81,7 @@
               </span>
             </div>
 
-            <p class="history-storage-error" id="history-storage-error" role="status" aria-live="polite" hidden></p>
+            <p class="history-storage-error" id="history-storage-error" hidden></p>
 
             <section class="history-day saved-history-day" id="saved-history-day" aria-labelledby="saved-history-label" hidden>
               <h2 id="saved-history-label" class="day-label">Saved decisions</h2>
@@ -101,16 +102,18 @@
                 <span class="read-aloud-label">Read aloud</span>
                 <span class="read-duration">~ 6 sec</span>
               </button>
-              <p class="history-voice-feedback" role="status" aria-live="polite"></p>
+              <p class="history-voice-feedback"></p>
               <div class="history-crud-actions">
                 <button id="edit-history" type="button">Edit decision</button>
                 <button id="delete-history" type="button">Delete decision</button>
               </div>
-              <form id="history-editor" hidden>
-                <label for="edit-question">Question</label>
-                <textarea id="edit-question" name="question" required maxlength="10000"></textarea>
-                <label for="edit-answer">Answer</label>
-                <textarea id="edit-answer" name="answer" required maxlength="10000"></textarea>
+              <form id="history-editor" novalidate hidden>
+                <label for="edit-question">Question <span class="history-required">(required)</span></label>
+                <textarea id="edit-question" name="question" required aria-required="true" maxlength="10000"></textarea>
+                <p class="history-field-error" id="edit-question-error" hidden></p>
+                <label for="edit-answer">Answer <span class="history-required">(required)</span></label>
+                <textarea id="edit-answer" name="answer" required aria-required="true" maxlength="10000"></textarea>
+                <p class="history-field-error" id="edit-answer-error" hidden></p>
                 <label for="edit-commentary">Commentary</label>
                 <textarea id="edit-commentary" name="commentary" maxlength="10000"></textarea>
                 <div class="history-crud-actions">
@@ -118,7 +121,7 @@
                   <button id="cancel-history-edit" type="button">Cancel</button>
                 </div>
               </form>
-              <p id="history-edit-feedback" role="status" aria-live="polite"></p>
+              <p id="history-edit-feedback"></p>
             </section>
 
             <section class="memory-note">

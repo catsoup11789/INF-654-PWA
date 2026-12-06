@@ -275,7 +275,8 @@ input {
   background: var(--warning);
 }
 
-.status-announcer {
+.status-announcer,
+.feedback-live {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -366,7 +367,9 @@ input {
 }
 
 .sync-notice button,
-.history-crud-actions button {
+.history-crud-actions button,
+.feedback-action,
+.modal-dialog-actions button {
   padding: 10px 14px;
   border: 1px solid var(--accent-border);
   border-radius: 6px;
@@ -539,6 +542,77 @@ input {
   color: var(--muted);
   font-size: 14px;
   line-height: 1.65;
+}
+
+
+/* Shared feedback, confirm dialog and motion preference. */
+.feedback-action {
+  margin-left: 4px;
+  padding: 6px 12px;
+}
+
+.feedback-action:focus-visible,
+.sync-notice button:focus-visible,
+.history-crud-actions button:focus-visible,
+.modal-dialog-actions button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.modal-dialog {
+  width: min(28rem, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  overflow: auto;
+}
+
+.modal-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.modal-dialog-title {
+  margin: 0 0 12px;
+  color: var(--text);
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.15;
+}
+
+.modal-dialog-message {
+  margin: 0 0 24px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.modal-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.modal-dialog-actions button {
+  min-height: 44px;
+}
+
+.modal-dialog-actions .is-destructive {
+  border-color: var(--warning-border);
+  color: var(--warning);
+}
+
+html[data-reduce-motion] *,
+html[data-reduce-motion] *::before,
+html[data-reduce-motion] *::after {
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
 }
 
 @media (max-width: 1100px) and (min-width: 901px) {
@@ -728,5 +802,22 @@ input {
   .memory-note p {
     font-size: 12px;
     line-height: 1.6;
+  }
+}
+
+@media (max-width: 620px) {
+  html {
+    scroll-padding-bottom: 80px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
 }
