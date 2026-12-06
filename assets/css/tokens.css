@@ -1,0 +1,25 @@
+/* Design tokens. Every component color must reference a token defined here.
+   Only a dark theme exists today; add a matching [data-theme="light"] block when a light theme is introduced. */
+:root,
+[data-theme="dark"] {
+  --bg: #0b0e12;
+  --panel: #14191e;
+  --panel-soft: #1a2127;
+  --line: #30383d;
+  --text: #edede3;
+  --muted: #9ba4a8;
+  --accent: #d6ed8b;
+  --accent-surface: #232d20;
+  --accent-border: #46563a;
+  --on-accent: #11160c;
+  --warning: #e2b499;
+  --warning-border: #b98c67;
+  --subtle: #6f7b81;
+  --void-deep-1: #05090c;
+  --void-deep-2: #070a10;
+  --void-deep-3: #080b10;
+  --glow-strong: rgba(255, 255, 255, 0.82);
+  --glow-soft: rgba(255, 255, 255, 0.28);
+  --glow-ring: rgba(255, 255, 255, 0.18);
+  --hover-tint: rgba(255, 255, 255, 0.025);
+}

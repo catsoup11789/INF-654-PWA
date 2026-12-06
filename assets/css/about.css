@@ -1,0 +1,648 @@
+/* About screen (about.html). */
+
+.void-about {
+  min-height: 100vh;
+}
+
+.void-about .page-frame {
+  display: flex;
+  min-height: 100svh;
+  flex-direction: column;
+}
+
+.about-main {
+  width: 100%;
+  flex: 1;
+  padding: 52px 6.667% 48px;
+}
+
+.about-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 40px;
+}
+
+.about-eyebrow,
+.about-section-label {
+  margin: 0;
+  color: var(--muted);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.about-intro h1 {
+  margin: 0;
+  color: var(--text);
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 72px;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.about-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 432px) minmax(0, 1fr);
+  grid-template-areas:
+    "core instructions"
+    "meet offline"
+    "less install";
+  align-items: start;
+  gap: 24px 48px;
+}
+
+.about-core { grid-area: core; }
+
+.meet-card { grid-area: meet; }
+
+.less-magic { grid-area: less; }
+
+.operating-section { grid-area: instructions; }
+
+.offline-card { grid-area: offline; }
+
+.installation-section { grid-area: install; }
+
+.about-core {
+  position: relative;
+  height: 250px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--void-deep-2);
+}
+
+.about-core-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.about-telemetry,
+.about-enthusiasm {
+  position: absolute;
+  right: 18px;
+  left: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font: 11px/1.5 "IBM Plex Mono", monospace;
+  text-transform: uppercase;
+}
+
+.about-telemetry {
+  top: 18px;
+}
+
+.about-telemetry span:last-child {
+  color: var(--accent);
+}
+
+.about-enthusiasm {
+  bottom: 18px;
+}
+
+.about-enthusiasm .signal-bars {
+  height: 16px;
+}
+
+.meet-card {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 28px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+.meet-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.meet-heading h2 {
+  margin: 0;
+  color: var(--accent);
+  font: 11px/1.5 "IBM Plex Mono", monospace;
+  text-transform: uppercase;
+}
+
+.meet-heading img {
+  display: none;
+  width: 30px;
+  height: 15px;
+}
+
+.marvin-quote {
+  margin: 0;
+  color: var(--text);
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 35px;
+  font-weight: 400;
+  line-height: 1.12;
+}
+
+.marvin-description,
+.less-magic p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.less-magic {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.operating-section {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.instruction-list {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.instruction-list li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+}
+
+.instruction-number {
+  color: var(--accent);
+  font: 13px/1.8 "IBM Plex Mono", monospace;
+}
+
+.instruction-list li div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.instruction-list h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.instruction-list p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.offline-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px;
+  border: 1px solid var(--accent-border);
+  border-radius: 16px;
+  background: var(--accent-surface);
+}
+
+.offline-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.offline-heading picture,
+.offline-heading img {
+  display: block;
+}
+
+.offline-heading h2 {
+  margin: 0;
+  color: var(--accent);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.offline-card p {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.offline-card .offline-note {
+  color: var(--muted);
+}
+
+.installation-section {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.installation-intro,
+.platform-install p,
+.install-desktop p,
+.install-mobile p,
+.android-install {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.install-desktop,
+.install-mobile {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.install-desktop > img {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+}
+
+.install-desktop > div,
+.install-mobile > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.install-desktop h3,
+.install-mobile h3,
+.platform-install h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.platform-install,
+.install-mobile,
+.android-install {
+  display: none;
+}
+
+.about-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 720px) minmax(0, 1fr);
+  align-items: center;
+  gap: 64px;
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.about-action {
+  display: flex;
+  min-height: 54px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 20px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.about-action img {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+
+.about-action:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+.about-mobile-footer {
+  display: none;
+}
+
+.about-mobile-divider {
+  display: none;
+}
+
+@media (max-width: 1100px) and (min-width: 901px) {
+  .about-main {
+    padding-right: 4.45%;
+    padding-left: 4.45%;
+  }
+
+  .about-intro h1 {
+    font-size: 56px;
+  }
+
+  .about-layout {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    gap: 22px 32px;
+  }
+
+  .marvin-quote {
+    font-size: 30px;
+  }
+
+  .offline-card {
+    padding: 22px;
+  }
+
+  .about-bottom {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr);
+    gap: 32px;
+  }
+}
+
+@media (max-width: 900px) {
+  .about-main {
+    padding: 36px 6% 32px;
+  }
+
+  .about-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "core"
+      "meet"
+      "instructions"
+      "less"
+      "offline"
+      "install";
+    gap: 22px;
+  }
+
+  .about-core {
+    height: 230px;
+  }
+
+  .about-bottom {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+@media (max-width: 620px) {
+  .about-main {
+    padding: 14px 24px 24px;
+  }
+
+  .about-intro {
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+
+  .about-eyebrow,
+  .about-section-label {
+    font-size: 10px;
+    line-height: 1.4;
+  }
+
+  .about-intro h1 {
+    max-width: 340px;
+    font-size: 46px;
+    line-height: 0.98;
+  }
+
+  .about-layout {
+    grid-template-areas:
+      "meet"
+      "instructions"
+      "divider"
+      "less"
+      "offline"
+      "install";
+    gap: 22px;
+  }
+
+  .about-core {
+    display: none;
+  }
+
+  .about-mobile-divider {
+    display: block;
+    grid-area: divider;
+    width: 100%;
+    height: 1px;
+    background: var(--line);
+  }
+
+  .about-telemetry,
+  .about-enthusiasm {
+    right: 10px;
+    left: 10px;
+    font-size: 9px;
+    line-height: 1.4;
+  }
+
+  .about-telemetry {
+    top: 10px;
+  }
+
+  .about-enthusiasm {
+    bottom: 10px;
+  }
+
+  .about-enthusiasm .signal-bars {
+    gap: 3px;
+    height: 11px;
+  }
+
+  .about-enthusiasm .signal-bars span:nth-child(1) { height: 4px; }
+
+  .about-enthusiasm .signal-bars span:nth-child(2) { height: 7px; }
+
+  .about-enthusiasm .signal-bars span:nth-child(3) { height: 5px; }
+
+  .about-enthusiasm .signal-bars span:nth-child(4) { height: 11px; }
+
+  .about-enthusiasm .signal-bars span:nth-child(5) { height: 6px; }
+
+  .about-enthusiasm .signal-bars span:nth-child(6) { height: 4px; }
+
+  .meet-card {
+    gap: 15px;
+    padding: 20px;
+  }
+
+  .meet-heading h2 {
+    font-size: 10px;
+    line-height: 1.4;
+  }
+
+  .meet-heading img {
+    display: block;
+  }
+
+  .marvin-quote {
+    font-size: 28px;
+    line-height: 1.1;
+  }
+
+  .marvin-description {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .operating-section {
+    gap: 18px;
+  }
+
+  .instruction-list {
+    gap: 18px;
+  }
+
+  .instruction-list li {
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  .instruction-number {
+    font-size: 11px;
+    line-height: 1.7;
+  }
+
+  .instruction-list li div {
+    gap: 5px;
+  }
+
+  .instruction-list h3 {
+    font-size: 14px;
+  }
+
+  .instruction-list p {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  .less-magic {
+    gap: 10px;
+  }
+
+  .less-magic p {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .offline-card {
+    gap: 14px;
+    padding: 18px;
+  }
+
+  .offline-heading {
+    gap: 9px;
+  }
+
+  .offline-heading h2 {
+    font-size: 14px;
+  }
+
+  .offline-card p {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  .offline-card .offline-note {
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .installation-section {
+    gap: 12px;
+  }
+
+  .installation-intro {
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .install-desktop,
+  .platform-install {
+    display: none;
+  }
+
+  .install-mobile {
+    display: flex;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .install-mobile > img {
+    width: 19px;
+    height: 19px;
+    flex: 0 0 19px;
+  }
+
+  .install-mobile h3 {
+    font-size: 12px;
+  }
+
+  .install-mobile p,
+  .android-install {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .android-install {
+    display: block;
+  }
+
+  .about-bottom {
+    gap: 18px;
+    margin-top: 0;
+    padding-top: 18px;
+  }
+
+  .about-action {
+    min-height: 54px;
+    padding: 0 18px;
+  }
+
+  .about-mobile-footer {
+    display: block;
+    margin: 0;
+    padding-top: 18px;
+    color: var(--subtle);
+    font: 9px/1.5 "IBM Plex Mono", monospace;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  .about-footer {
+    display: none;
+  }
+}

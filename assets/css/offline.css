@@ -1,0 +1,520 @@
+/* Offline fallback screen (offline.html). */
+
+.void-offline {
+  min-height: 100vh;
+}
+
+.void-offline .page-frame {
+  display: flex;
+  min-height: 100svh;
+  flex-direction: column;
+}
+
+.offline-header {
+  display: flex;
+  height: clamp(62px, 6.11vw, 88px);
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4.45%;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.offline-main {
+  display: flex;
+  width: 100%;
+  flex: 1;
+  align-items: center;
+  padding: 64px 6.25%;
+}
+
+.offline-layout {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(48px, 5.2vw, 80px);
+}
+
+.offline-transmission,
+.offline-recovery {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.offline-transmission {
+  gap: 26px;
+}
+
+.offline-transmission-label,
+.offline-core-meta,
+.offline-core-footnote,
+.offline-eyebrow {
+  margin: 0;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.offline-transmission-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+}
+
+.offline-transmission-label span:last-child {
+  color: var(--accent);
+}
+
+.offline-core {
+  position: relative;
+  width: 100%;
+  height: clamp(256px, 25vw, 360px);
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--void-deep-3);
+}
+
+.offline-core-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.offline-core-meta,
+.offline-core-footnote {
+  position: absolute;
+  right: 18px;
+  left: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.offline-core-meta {
+  top: 18px;
+}
+
+.offline-core-meta span:last-child {
+  color: var(--accent);
+}
+
+.offline-core-footnote {
+  bottom: 18px;
+}
+
+.offline-core-footnote .signal-bars {
+  height: 16px;
+}
+
+.offline-quote {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--muted);
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 28px;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.offline-recovery {
+  gap: 28px;
+}
+
+.offline-recovery-heading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.offline-eyebrow {
+  color: var(--accent);
+}
+
+.offline-recovery h1 {
+  margin: 0;
+  color: var(--text);
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 72px;
+  font-weight: 400;
+  line-height: 0.98;
+}
+
+.offline-recovery h1 span {
+  display: block;
+}
+
+.offline-message {
+  margin: 0;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+.offline-online-message {
+  margin: -16px 0 0;
+  color: var(--accent);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.offline-online-message[hidden] {
+  display: none;
+}
+
+.offline-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.offline-retry,
+.offline-back {
+  display: block;
+  width: 100%;
+  margin: 0;
+}
+
+.offline-retry button,
+.offline-back {
+  display: flex;
+  width: 100%;
+  min-height: 54px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-family: "Inter", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.offline-retry button {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.offline-retry picture,
+.offline-retry img,
+.offline-back picture,
+.offline-back img {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+
+.offline-back:hover,
+.offline-back:focus-visible {
+  border-color: var(--accent-border);
+}
+
+.offline-back:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.offline-retry button:focus-visible,
+.offline-back:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.offline-reassurance {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px;
+  border: 1px solid var(--accent-border);
+  border-radius: 16px;
+  background: var(--accent-surface);
+}
+
+.offline-reassurance-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.offline-reassurance-heading picture,
+.offline-reassurance-heading img {
+  display: block;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}
+
+.offline-reassurance h2 {
+  margin: 0;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.offline-reassurance p {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.offline-footer {
+  display: flex;
+  min-height: 64px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 4.45%;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font: 11px/1.5 "IBM Plex Mono", monospace;
+  text-transform: uppercase;
+}
+
+.mobile-footer-copy {
+  display: none;
+}
+
+.void-offline .mobile-brand-mark,
+.void-offline .mobile-brand-word {
+  display: none;
+}
+
+@media (max-width: 1100px) and (min-width: 901px) {
+  .offline-main {
+    padding-right: 6.667%;
+    padding-left: 6.667%;
+  }
+
+  .offline-layout {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+    gap: 5.2%;
+  }
+
+  .offline-recovery h1 {
+    font-size: 56px;
+  }
+
+  .offline-reassurance {
+    padding: 20px;
+  }
+}
+
+@media (max-width: 900px) {
+  .offline-main {
+    padding: 36px 6% 32px;
+  }
+
+  .offline-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 30px;
+  }
+
+  .offline-transmission {
+    max-width: 560px;
+  }
+
+  .offline-recovery {
+    max-width: 640px;
+  }
+}
+
+@media (max-width: 620px) {
+  .void-offline .page-frame {
+    min-height: 100svh;
+  }
+
+  .offline-header {
+    height: 62px;
+    padding: 0 24px;
+    border-bottom: 0;
+  }
+
+  .void-offline .brand-logo {
+    display: none;
+  }
+
+  .void-offline .brand-lockup {
+    gap: 9px;
+  }
+
+  .void-offline .mobile-brand-mark {
+    display: block;
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--accent);
+    border-radius: 50%;
+  }
+
+  .void-offline .mobile-brand-word {
+    display: inline;
+    color: var(--text);
+    font-family: "Instrument Serif", Georgia, serif;
+    font-size: 28px;
+    line-height: 1;
+  }
+
+  .offline-header .status-pill {
+    font-size: 9px;
+  }
+
+  .offline-main {
+    display: block;
+    padding: 14px 24px 24px;
+  }
+
+  .offline-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .offline-transmission,
+  .offline-recovery,
+  .offline-recovery-heading {
+    display: contents;
+  }
+
+  .offline-recovery-heading .offline-eyebrow {
+    order: 1;
+    font-size: 10px;
+    line-height: 1.4;
+  }
+
+  .offline-recovery h1 {
+    order: 2;
+    font-size: 46px;
+    line-height: 0.98;
+  }
+
+  .offline-transmission-label {
+    display: none;
+  }
+
+  .offline-core {
+    order: 3;
+    height: 200px;
+    margin-top: 4px;
+  }
+
+  .offline-core-meta,
+  .offline-core-footnote {
+    right: 10px;
+    left: 10px;
+    font-size: 9px;
+    line-height: 1.4;
+  }
+
+  .offline-core-meta {
+    top: 10px;
+  }
+
+  .offline-core-footnote {
+    bottom: 10px;
+  }
+
+  .offline-core-footnote .signal-bars {
+    gap: 3px;
+    height: 11px;
+  }
+
+  .offline-core-footnote .signal-bars span:nth-child(1) { height: 4px; }
+
+  .offline-core-footnote .signal-bars span:nth-child(2) { height: 8px; }
+
+  .offline-core-footnote .signal-bars span:nth-child(3) { height: 6px; }
+
+  .offline-core-footnote .signal-bars span:nth-child(4) { height: 11px; }
+
+  .offline-core-footnote .signal-bars span:nth-child(5) { height: 7px; }
+
+  .offline-core-footnote .signal-bars span:nth-child(6) { height: 4px; }
+
+  .offline-quote {
+    order: 4;
+    margin: 12px 0 18px;
+    font-size: 21px;
+    text-align: center;
+  }
+
+  .offline-message {
+    order: 5;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  .offline-actions {
+    order: 6;
+    gap: 12px;
+    margin-top: 18px;
+  }
+
+  .offline-retry button {
+    order: 8;
+    padding: 0 18px;
+    font-size: 14px;
+  }
+
+  .offline-back {
+    min-height: 48px;
+    padding: 0 18px;
+    font-size: 14px;
+  }
+
+  .offline-reassurance {
+    order: 7;
+    gap: 10px;
+    margin-top: 20px;
+    padding: 18px;
+  }
+
+  .offline-reassurance h2 {
+    font-size: 14px;
+  }
+
+  .offline-reassurance p {
+    font-size: 12px;
+    line-height: 1.6;
+  }
+
+  .offline-footer {
+    min-height: 46px;
+    justify-content: center;
+    padding: 0 24px;
+    font-size: 9px;
+    text-align: center;
+  }
+
+  .desktop-footer-copy {
+    display: none;
+  }
+
+  .mobile-footer-copy {
+    display: inline;
+  }
+}
