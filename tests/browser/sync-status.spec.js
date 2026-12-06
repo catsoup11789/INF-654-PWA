@@ -66,3 +66,30 @@ test('a background re-render keeps focus on the same decision', async ({ page })
   await expect(page.locator(`[data-id="${id}"]`)).toBeFocused();
   await expect(page.locator(`[data-id="${id}"]`)).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('automatic retries while the cloud is unreachable keep the error banner steady', async ({ page }) => {
+  await signUp(page);
+  await page.addInitScript(() => {
+    const realFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => (String(input?.url ?? input).includes(':8085/')
+      ? Promise.reject(new TypeError('Load failed'))
+      : realFetch(input, init));
+  });
+  await page.goto('/history');
+  const notice = page.locator('.sync-notice');
+  await expect(notice).toContainText('Sync failed: The server could not be reached.');
+  await page.evaluate(() => {
+    window.__noticeHidden = 0;
+    window.__listRebuilds = 0;
+    const element = document.querySelector('.sync-notice');
+    new MutationObserver(() => { if (element.hidden) window.__noticeHidden += 1; })
+      .observe(element, { attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(() => { window.__listRebuilds += 1; })
+      .observe(document.querySelector('#saved-history-days'), { childList: true });
+  });
+  // Retries run after 1s, 2s and 4s; none may hide the banner or rebuild the list.
+  await page.waitForTimeout(7500);
+  expect(await page.evaluate(() => window.__noticeHidden)).toBe(0);
+  expect(await page.evaluate(() => window.__listRebuilds)).toBe(0);
+  await expect(notice).toBeVisible();
+});

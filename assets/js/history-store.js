@@ -117,6 +117,13 @@ export class HistoryStore {
     for (const [id, failure] of this.failures) {
       if (this.outbox.get(id) !== failure.revision) this.failures.delete(id);
     }
+    // Only announce real changes, so periodic refreshes (e.g. failed sync retries) don't
+    // make every open page rebuild its list.
+    const signature = JSON.stringify([
+      records.map((entry) => entry.revision), outbox.map((entry) => entry.revision), [...this.failures.keys()],
+    ]);
+    if (signature === this.signature) return this.records;
+    this.signature = signature;
     this.notify('change');
     return this.records;
   }
@@ -132,6 +139,7 @@ export class HistoryStore {
     this.pendingCount = 0;
     this.outbox = new Map();
     this.failures.clear();
+    this.signature = null;
   }
 
   async mutate(id, transform) {

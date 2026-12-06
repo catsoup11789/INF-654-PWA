@@ -39,6 +39,11 @@ const report = (owner, message, error = false) => {
   if (owner === session) status(message, error);
 };
 
+// navigator.onLine stays true when Wi-Fi is up without internet, so the app's own connection
+// probe (voidconnectionchange) also counts. Retrying while it says Offline only makes the UI churn.
+let appOffline = false;
+const isOnline = () => navigator.onLine && !appOffline;
+
 // Rejections that retrying the same change can never fix; other errors retry with backoff.
 const PERMANENT_STATUSES = new Set([400, 403, 404, 409, 412]);
 const STATUS_MESSAGES = {
@@ -112,7 +117,7 @@ const makeRemote = (user) => {
 const openSession = async (user) => {
   const suffix = user ? `-${user.uid}` : '';
   const owner = {
-    user, error: null, remote: null, running: null, rerun: false, retryDelay: 1000, syncTimer: null,
+    user, error: null, remote: null, running: null, rerun: false, retryDelay: 1000, syncTimer: null, failing: false,
     lockName: `void-history-sync${suffix}`,
     channel: typeof BroadcastChannel === 'function' ? new BroadcastChannel(`void-history${suffix}`) : null,
   };
@@ -224,14 +229,14 @@ const sync = async () => {
   await ready;
   const owner = session;
   if (!owner || owner.error) return;
-  if (!navigator.onLine) { report(owner, offlineMessage(owner)); return; }
+  if (!isOnline()) { clearTimeout(owner.syncTimer); report(owner, offlineMessage(owner)); return; }
   if (!configured) {
     report(owner, 'Cloud storage is not configured. History is saved on this device only; add Firebase configuration to enable sync.', true);
     return;
   }
   if (owner.running) { owner.rerun = true; return owner.running; }
   clearTimeout(owner.syncTimer);
-  const active = () => navigator.onLine && owner === session;
+  const active = () => isOnline() && owner === session;
   owner.running = (async () => {
     try {
       // Web Locks serialize cloud uploads and refreshes across same-origin tabs.
@@ -240,7 +245,8 @@ const sync = async () => {
       await navigator.locks.request(owner.lockName, async () => {
         do {
           owner.rerun = false;
-          report(owner, 'Syncing your decisions…');
+          // While a failure is shown, retries stay quiet so the banner doesn't hide and reappear.
+          if (!owner.failing) report(owner, 'Syncing your decisions…');
           owner.remote ||= makeRemote(owner.user);
           await owner.store.synchronize(owner.remote, active);
           if (owner !== session) return;
@@ -250,7 +256,8 @@ const sync = async () => {
       if (owner !== session) return;
       owner.retryDelay = 1000;
       owner.channel?.postMessage('refresh');
-      if (!navigator.onLine) report(owner, offlineMessage(owner));
+      owner.failing = Boolean(isOnline() && owner.store.failedCount);
+      if (!isOnline()) report(owner, offlineMessage(owner));
       else if (owner.store.failedCount) report(owner, failedMessage(owner), true);
       else report(owner, 'All changes synced to your account.');
     } catch (error) {
@@ -263,10 +270,12 @@ const sync = async () => {
         report(owner, `History storage could not be read: ${storageError.message} Close other tabs and reload; check browser storage permissions.`, true);
         return;
       }
-      report(owner, navigator.onLine
+      const online = isOnline();
+      owner.failing = online;
+      report(owner, online
         ? `Sync failed: ${error.message} Your changes are safe on this device and will retry automatically.`
-        : offlineMessage(owner), navigator.onLine);
-      if (navigator.onLine) {
+        : offlineMessage(owner), online);
+      if (online) {
         owner.syncTimer = setTimeout(sync, owner.retryDelay);
         owner.retryDelay = Math.min(owner.retryDelay * 2, 60000);
       }
@@ -284,7 +293,7 @@ const mutate = (method) => async (...args) => {
   if (owner.error) throw owner.error;
   const result = await owner.store[method](...args);
   owner.channel?.postMessage('refresh');
-  report(owner, navigator.onLine ? 'Saved on this device. Syncing…' : offlineMessage(owner));
+  report(owner, isOnline() ? 'Saved on this device. Syncing…' : offlineMessage(owner));
   void sync();
   return result;
 };
@@ -361,7 +370,9 @@ window.VoidHistory = {
 window.addEventListener('online', sync);
 window.addEventListener('offline', () => { if (session) report(session, offlineMessage(session)); });
 window.addEventListener('voidconnectionchange', (event) => {
-  if (event.detail.state === 'Online') void sync();
+  appOffline = event.detail.state === 'Offline';
+  if (!appOffline) void sync();
+  else if (session) { clearTimeout(session.syncTimer); report(session, offlineMessage(session)); }
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') void sync();

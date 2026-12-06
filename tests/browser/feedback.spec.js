@@ -82,3 +82,15 @@ test('reduce motion setting is applied to the document and can be turned off', a
   await expect(page.locator('#reduce-motion')).not.toBeChecked();
   await expect(page.locator('html')).not.toHaveAttribute('data-reduce-motion', '');
 });
+
+test('Settings still starts if the theme script fails to load', async ({ page, context }) => {
+  await context.route('**/assets/js/theme.js', (route) => route.abort());
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/control');
+  await expect(page.locator('#theme-feedback')).toContainText('Theme options did not load');
+  await expect(page.locator('input[name="theme"]').first()).toBeDisabled();
+  await expect(page.locator('main')).not.toContainText('could not initialize');
+  await expect(page.locator('#microphone-status')).not.toHaveText('Checking');
+  expect(errors).toEqual([]);
+});

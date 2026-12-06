@@ -80,3 +80,12 @@ test('failed writes retain pending data for an idempotent retry', async () => {
   await store.synchronize(cloud);
   assert.equal(cloud.documents.size, 1);
 });
+
+test('app.js checks the same offline cache version that sw.js creates', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const cacheName = (source, constant) => source.match(new RegExp(`const ${constant} = '([^']+)'`))?.[1];
+  const worker = await readFile(new URL('../sw.js', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../assets/js/app.js', import.meta.url), 'utf8');
+  assert.ok(cacheName(worker, 'CACHE_NAME'));
+  assert.equal(cacheName(app, 'OFFLINE_CACHE_NAME'), cacheName(worker, 'CACHE_NAME'));
+});

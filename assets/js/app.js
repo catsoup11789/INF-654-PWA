@@ -1,5 +1,5 @@
 (async () => {
-const OFFLINE_CACHE_NAME = 'the-void-cache-v29';
+const OFFLINE_CACHE_NAME = 'the-void-cache-v37';
 const OFFLINE_READINESS_MARKER = '__void_offline_readiness__';
 const statusPills = [...document.querySelectorAll('[data-app-status]')];
 
@@ -454,6 +454,8 @@ syncNotice.append(syncMessage, syncRetry);
 document.querySelector('main')?.prepend(syncNotice);
 const showSyncStatus = (state) => {
   const changed = syncMessage.textContent !== state.message;
+  // Repeated identical statuses (e.g. each automatic retry) leave the banner untouched.
+  if (!changed && syncNotice.classList.contains('has-error') === state.error) return;
   syncNotice.classList.toggle('has-error', state.error);
   syncNotice.hidden = !showRoutineSyncStatus && !state.error;
   syncRetry.hidden = !state.error;
@@ -1117,21 +1119,21 @@ if (homePage) {
   const LAST_EXAMPLE_KEY = 'void-last-example-question';
 
   // A different example question on each load, never the same as the last one shown.
+  // It is a placeholder, so typing replaces it; submitting an empty box asks the example.
   const showExampleQuestion = () => {
-    // Keep anything typed before this script ran.
-    if (questionInput.value !== questionInput.defaultValue) return;
     let previous = null;
     try {
       previous = sessionStorage.getItem(LAST_EXAMPLE_KEY);
     } catch {}
     const choices = EXAMPLE_QUESTIONS.filter((question) => question !== previous);
     const question = choices[Math.floor(Math.random() * choices.length)];
-    questionInput.value = question;
+    questionInput.placeholder = question;
     try {
       sessionStorage.setItem(LAST_EXAMPLE_KEY, question);
     } catch {}
   };
   showExampleQuestion();
+  const currentQuestion = () => questionInput.value.trim() || questionInput.placeholder;
 
   // A random answer from the pool that never repeats the previous answer.
   const chooseFromPool = (category, answers, commentaries, previousAnswer) => {
@@ -1382,14 +1384,14 @@ if (homePage) {
 
   submitButton.addEventListener('click', () => {
     primeSpeech();
-    revealAnswer(questionInput.value, lastAnswer, { speak: true });
+    revealAnswer(currentQuestion(), lastAnswer, { speak: true });
   });
 
   askAgainButton.addEventListener('click', () => {
     stopReading();
     homePage.classList.remove('is-revealed');
     questionInput.value = '';
-    questionInput.placeholder = 'Type your question here';
+    showExampleQuestion();
     saveConfirmation.classList.remove('is-save-failed');
     savedRecordId = null;
     saveConfirmationText.textContent = '';
@@ -1456,7 +1458,39 @@ if (homePage) {
 
   const offlineRecognitionMessage = 'Voice input unavailable offline. Type your question instead.';
   const MICROPHONE_DENIED_MESSAGE = 'Microphone blocked. Allow it in site settings to dictate, or type your question.';
+  // Safari reports 'service-not-allowed' when the OS (not the site) blocks speech recognition:
+  // the Speech Recognition privacy permission for the browser, or Dictation/Siri being off.
+  const isAppleTouchDevice = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const isMac = !isAppleTouchDevice && /Macintosh/.test(navigator.userAgent);
+  const RECOGNITION_SERVICE_OFF_MESSAGE = isAppleTouchDevice
+    ? 'Your device is blocking speech recognition for this browser. Open Settings > Privacy & Security > Speech Recognition and allow your browser, and turn on Settings > General > Keyboard > Enable Dictation. Then reload, or type your question.'
+    : isMac
+      ? 'macOS is blocking speech recognition for this browser. Open System Settings > Privacy & Security > Speech Recognition and turn on Safari (or this app), and make sure Dictation is on in System Settings > Keyboard. Then quit and reopen the browser, or type your question.'
+      : 'Speech recognition is turned off for this browser on this device. Check your system speech or dictation settings, or type your question.';
+  // Cached so Dictate can call recognition.start() without awaiting first. Safari drops
+  // the click's user activation across awaits and then rejects start() as 'not-allowed'.
+  const INSECURE_CONTEXT_MESSAGE = 'Dictation needs a secure (https) connection. Open the app over https or on localhost, or type your question.';
+  let knownMicrophoneState = 'unsupported';
   let activeRecognition = null;
+
+  // After recognition reports 'not-allowed', ask for the microphone directly to find out
+  // whether the microphone or the speech-recognition service is what is actually blocked.
+  const diagnoseNotAllowed = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      return MICROPHONE_DENIED_MESSAGE;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+      return 'Microphone access is working. Tap Dictate again; if it still fails, allow speech recognition for this site in Safari > Settings > Websites, or type your question.';
+    } catch (error) {
+      console.warn('Microphone probe failed:', error?.name, error?.message);
+      return error?.name === 'NotAllowedError' || error?.name === 'SecurityError'
+        ? MICROPHONE_DENIED_MESSAGE
+        : 'No working microphone was found. Check your input device, or type your question.';
+    }
+  };
 
   const resetDictationButton = () => {
     dictationButton.setAttribute('aria-pressed', 'false');
@@ -1500,19 +1534,14 @@ if (homePage) {
       return;
     }
 
-    let microphoneState = 'unsupported';
-    if (navigator.permissions?.query) {
-      try {
-        const microphonePermission = await navigator.permissions.query({ name: 'microphone' });
-        microphoneState = microphonePermission.state;
-        if (microphonePermission.state === 'denied') {
-          VoidFeedback.show(dictationFeedback, MICROPHONE_DENIED_MESSAGE, { type: 'error' });
-          return;
-        }
-      } catch {
-        VoidFeedback.clear(dictationFeedback);
-      }
+    if (window.isSecureContext === false) {
+      VoidFeedback.show(dictationFeedback, INSECURE_CONTEXT_MESSAGE, { type: 'error' });
+      return;
     }
+
+    // Never refuse based on permissions.query() alone: Safari can report 'denied' while the
+    // site is actually allowed. Always try, and diagnose only if the browser rejects it.
+    const microphoneState = knownMicrophoneState;
 
     const offlineBeforeStart = connectionState === 'Offline' || navigator.onLine === false;
     if (offlineBeforeStart && !useLocalProcessing) {
@@ -1547,10 +1576,16 @@ if (homePage) {
         }
       };
       recognition.onerror = (event) => {
+        console.warn('Speech recognition error:', event.error, event.message || '');
         if (connectionState === 'Offline' || navigator.onLine === false) {
           VoidFeedback.show(dictationFeedback, offlineRecognitionMessage, { type: 'error' });
-        } else if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          VoidFeedback.show(dictationFeedback, MICROPHONE_DENIED_MESSAGE, { type: 'error' });
+        } else if (event.error === 'service-not-allowed') {
+          VoidFeedback.show(dictationFeedback, RECOGNITION_SERVICE_OFF_MESSAGE, { type: 'error' });
+        } else if (event.error === 'not-allowed') {
+          VoidFeedback.show(dictationFeedback, 'Checking microphone access...', { type: 'info' });
+          void diagnoseNotAllowed().then((message) => {
+            VoidFeedback.show(dictationFeedback, message, { type: 'error' });
+          });
         } else if (event.error === 'network') {
           VoidFeedback.show(dictationFeedback, 'Voice recognition could not connect. Your typed question is still here.', { type: 'error' });
         } else {
@@ -1578,14 +1613,10 @@ if (homePage) {
 
   dictationButton.addEventListener('click', startDictation);
 
-  // Say up front when the microphone is blocked, instead of only after Dictate fails.
+  // Only track the reported state; don't show an error up front because Safari's
+  // permissions.query() can say 'denied' while the site is actually allowed.
   const showMicrophoneState = (state) => {
-    const showingDenied = dictationFeedback.textContent === MICROPHONE_DENIED_MESSAGE;
-    if (state === 'denied' && !showingDenied) {
-      VoidFeedback.show(dictationFeedback, MICROPHONE_DENIED_MESSAGE, { type: 'error', announce: false });
-    } else if (state !== 'denied' && showingDenied) {
-      VoidFeedback.clear(dictationFeedback);
-    }
+    knownMicrophoneState = state;
   };
   void getPermissionState('microphone').then(({ state, permission }) => {
     showMicrophoneState(state);
@@ -1623,7 +1654,7 @@ if (homePage) {
 
         if (change >= threshold && now - lastShakeAt > 1400) {
           lastShakeAt = now;
-          const question = questionInput.value.trim() || submittedQuestion.textContent.trim();
+          const question = questionInput.value.trim() || submittedQuestion.textContent.trim() || questionInput.placeholder;
           revealAnswer(question, homePage.classList.contains('is-revealed') ? verdictAnswer.textContent : lastAnswer, { speak: true });
         }
       }
@@ -1817,7 +1848,7 @@ if (controlPage) {
     microphoneStatus.classList.toggle('permission-supported', microphoneState === 'granted');
     microphoneRecovery.hidden = microphoneState !== 'denied';
     microphoneGuidance.textContent = microphoneState === 'denied'
-      ? 'Microphone permission is denied. Allow it in site settings; recognition support is separate.'
+      ? 'The browser reports microphone access as denied. If your site settings already say Allow, try Dictate anyway; some browsers (including Safari) report this incorrectly.'
       : microphoneState === 'granted'
         ? 'Microphone permission is granted. This does not guarantee speech-recognition support.'
         : microphoneState === 'prompt'
@@ -1966,24 +1997,36 @@ if (controlPage) {
   const themeInputs = [...controlPage.querySelectorAll('input[name="theme"]')];
   const themeSystemCurrent = controlPage.querySelector('#theme-system-current');
   const themeFeedback = controlPage.querySelector('#theme-feedback');
+  // theme.js runs before this file; if a stale or partial offline copy left it out, only the
+  // theme picker is unavailable instead of the whole Settings page failing to start.
+  const voidTheme = window.VoidTheme;
   const showTheme = () => {
-    const preference = window.VoidTheme.getPreference();
+    const preference = voidTheme.getPreference();
     for (const input of themeInputs) input.checked = input.value === preference;
     const systemTheme = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
     themeSystemCurrent.textContent = `Follows your device's light or dark setting. Your device is using ${systemTheme} now.`;
   };
-  for (const input of themeInputs) {
-    input.addEventListener('change', () => {
-      if (window.VoidTheme.setPreference(input.value)) {
-        VoidFeedback.clear(themeFeedback);
-      } else {
-        VoidFeedback.show(themeFeedback, 'The theme could not be saved in this browser. It will reset when you leave this page.', { type: 'error' });
-      }
+  if (!voidTheme) {
+    console.error('Theme script did not load; theme options are unavailable.');
+    for (const input of themeInputs) input.disabled = true;
+    VoidFeedback.show(themeFeedback, 'Theme options did not load. Reload the page to change the theme.', {
+      type: 'error',
+      action: { label: 'Reload', onClick: () => window.location.reload() },
     });
+  } else {
+    for (const input of themeInputs) {
+      input.addEventListener('change', () => {
+        if (voidTheme.setPreference(input.value)) {
+          VoidFeedback.clear(themeFeedback);
+        } else {
+          VoidFeedback.show(themeFeedback, 'The theme could not be saved in this browser. It will reset when you leave this page.', { type: 'error' });
+        }
+      });
+    }
+    window.addEventListener('voidthemechange', showTheme);
+    window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', showTheme);
+    showTheme();
   }
-  window.addEventListener('voidthemechange', showTheme);
-  window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', showTheme);
-  showTheme();
 
 
   voicePlayback.addEventListener('change', updateVoicePlaybackStatus);
