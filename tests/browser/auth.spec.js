@@ -38,7 +38,8 @@ test('signed-out visitors are sent to sign in, and the form explains what to fix
 
 test('accounts never see each other\'s records, sign-out clears the screen and another device loads cloud data', async ({ browser, page, context }) => {
   const errors = collectPageErrors(page);
-  // Playwright's Chromium crashes when on-device speech availability is checked offline.
+  // Playwright's bundled Chromium crashes when on-device speech availability is checked offline;
+  // branded Chrome returns normally, so only the test browser needs this stub.
   await page.addInitScript(() => {
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (Recognition?.available) Recognition.available = async () => 'unavailable';

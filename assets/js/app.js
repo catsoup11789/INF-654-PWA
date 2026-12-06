@@ -3,37 +3,78 @@ const OFFLINE_CACHE_NAME = 'the-void-cache-v17';
 const OFFLINE_READINESS_MARKER = '__void_offline_readiness__';
 const statusPills = [...document.querySelectorAll('[data-app-status]')];
 
+const speechSupported = () => 'speechSynthesis' in window && Boolean(window.speechSynthesis)
+  && typeof SpeechSynthesisUtterance === 'function';
+
+const chooseMarvinVoice = (voices) => (
+  voices.find((v) => (v.lang || '').includes('GB') || (v.lang || '').includes('en-GB'))
+  || voices.find((v) => (v.name || '').includes('David'))
+  || voices.find((v) => (v.name || '').includes('Male'))
+  || voices.find((v) => (v.lang || '').startsWith('en'))
+  || voices.find((v) => (v.name || '').includes('Zarvox'))
+  || null
+);
+
+// Browsers load voices asynchronously, so the first getVoices() call can be empty.
+// Choosing the voice ahead of time keeps the first reading in the same voice as later ones.
+let marvinVoice = null;
+const refreshMarvinVoice = () => {
+  try {
+    marvinVoice = chooseMarvinVoice(window.speechSynthesis.getVoices()) || marvinVoice;
+  } catch {
+    marvinVoice = null;
+  }
+};
+if (speechSupported()) {
+  refreshMarvinVoice();
+  window.speechSynthesis.addEventListener?.('voiceschanged', refreshMarvinVoice);
+}
+
+// iOS speaks noticeably faster at the same rate, so other platforms need a higher rate.
+const isAppleMobile = /iPad|iPhone|iPod/.test(navigator.userAgent)
+  || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const MARVIN_RATE = isAppleMobile ? 0.35 : 0.75;
+
 function speakFlatMarvin(textString) {
-  if (!('speechSynthesis' in window) || !window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function') {
+  if (!speechSupported()) {
     return null;
   }
 
-  window.speechSynthesis.cancel();
+  const synthesis = window.speechSynthesis;
+  // Safari can drop an utterance queued straight after cancel(), so only cancel real speech.
+  if (synthesis.speaking || synthesis.pending) {
+    synthesis.cancel();
+  }
 
+  if (!marvinVoice) {
+    refreshMarvinVoice();
+  }
   const utterance = new SpeechSynthesisUtterance(textString);
-  const voices = window.speechSynthesis.getVoices();
-
-  const ukVoice = voices.find((v) => (v.lang || '').includes('GB') || (v.lang || '').includes('en-GB')) ||
-                  voices.find((v) => (v.name || '').includes('David')) ||
-                  voices.find((v) => (v.name || '').includes('Male')) ||
-                  voices.find((v) => (v.lang || '').startsWith('en'));
-
-  if (ukVoice) {
-    utterance.voice = ukVoice;
-  } else {
-    const zarvoxVoice = voices.find((v) => (v.name || '').includes('Zarvox'));
-    if (zarvoxVoice) {
-      utterance.voice = zarvoxVoice;
-    }
+  if (marvinVoice) {
+    utterance.voice = marvinVoice;
+    utterance.lang = marvinVoice.lang;
   }
 
   // Set the flat, weary, mechanical parameters
-  utterance.rate = 0.35;
+  utterance.rate = MARVIN_RATE;
   utterance.pitch = 0.0;
 
-  window.speechSynthesis.speak(utterance);
+  synthesis.speak(utterance);
   return utterance;
 }
+
+// iOS only allows speech that starts during a tap, so an answer saved after an await
+// needs the speech engine unlocked inside the click first.
+const primeSpeech = () => {
+  if (!speechSupported() || readControlSettings().voicePlayback === false) return;
+  try {
+    const unlock = new SpeechSynthesisUtterance('');
+    unlock.volume = 0;
+    window.speechSynthesis.speak(unlock);
+  } catch {
+    // Read aloud is still available as a manual fallback.
+  }
+};
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', (event) => {
@@ -378,6 +419,58 @@ const triggerHapticFeedback = () => {
     return;
   }
 };
+
+const getPermissionState = async (name) => {
+  if (!navigator.permissions?.query) {
+    return { state: 'unsupported', permission: null };
+  }
+  try {
+    const permission = await navigator.permissions.query({ name });
+    return { state: permission.state, permission };
+  } catch {
+    return { state: 'unsupported', permission: null };
+  }
+};
+
+const MOTION_KEY = 'void-motion-enabled';
+const supportsMotion = () => 'DeviceMotionEvent' in window
+  && (navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches);
+const motionIsEnabled = () => {
+  try {
+    return localStorage.getItem(MOTION_KEY) === 'true';
+  } catch {
+    return false;
+  }
+};
+
+// Shared by Home and Controls. iOS only shows its motion prompt when requestPermission()
+// is the first await inside a tap, so callers must invoke this directly from a click.
+// Resolves to 'enabled', 'unverified', 'denied', 'needs-settings', 'unsupported' or 'error'.
+const requestMotionAccess = async () => {
+  if (!supportsMotion()) return 'unsupported';
+  let grantedByRequest = false;
+  try {
+    if (typeof DeviceMotionEvent.requestPermission === 'function') {
+      if (await DeviceMotionEvent.requestPermission() !== 'granted') return 'denied';
+      grantedByRequest = true;
+    }
+
+    const { state } = await getPermissionState('accelerometer');
+    if (state === 'denied') return 'denied';
+    if (state === 'prompt' && !grantedByRequest) {
+      localStorage.removeItem(MOTION_KEY);
+      return 'needs-settings';
+    }
+
+    localStorage.setItem(MOTION_KEY, 'true');
+    window.dispatchEvent(new Event('voidmotionchange'));
+    return state === 'unsupported' && !grantedByRequest ? 'unverified' : 'enabled';
+  } catch {
+    const { state } = await getPermissionState('accelerometer');
+    return state === 'denied' ? 'denied' : 'error';
+  }
+};
+
 const historyPage = document.querySelector('.void-history');
 
 let selectedRecordId;
@@ -760,9 +853,11 @@ if (homePage) {
   const answerTimestamp = homePage.querySelector('[data-answer-timestamp]');
   readAloudButton.disabled = readControlSettings().voicePlayback === false;
 
+  // A random answer from the pool that never repeats the previous answer.
   const chooseFromPool = (category, answers, commentaries, previousAnswer) => {
     const previousIndex = answers.indexOf(previousAnswer);
-    const selectedIndex = previousIndex < 0 ? 0 : (previousIndex + 1) % answers.length;
+    const choices = answers.map((_, index) => index).filter((index) => index !== previousIndex);
+    const selectedIndex = choices[Math.floor(Math.random() * choices.length)];
     return {
       category,
       answer: answers[selectedIndex],
@@ -915,7 +1010,8 @@ if (homePage) {
   window.addEventListener('voidconnectionchange', () => updateSaveStatus());
 
   let savingAnswer = false;
-  const revealAnswer = async (question, previousAnswer = '') => {
+  let lastAnswer = '';
+  const revealAnswer = async (question, previousAnswer = lastAnswer, { speak = false } = {}) => {
     if (savingAnswer) return false;
     const cleanedQuestion = question.trim();
     if (!cleanedQuestion) {
@@ -924,6 +1020,7 @@ if (homePage) {
     }
 
     const verdict = getVerdict(cleanedQuestion, previousAnswer);
+    lastAnswer = verdict.answer;
     const createdAt = new Date();
     savingAnswer = true;
     submitButton.disabled = true;
@@ -943,6 +1040,9 @@ if (homePage) {
     homePage.classList.add('is-revealed');
     triggerHapticFeedback();
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    if (speak && readControlSettings().voicePlayback !== false) {
+      readVerdict({ automatic: true });
+    }
     return true;
   };
 
@@ -962,7 +1062,8 @@ if (homePage) {
   });
 
   submitButton.addEventListener('click', () => {
-    revealAnswer(questionInput.value);
+    primeSpeech();
+    revealAnswer(questionInput.value, lastAnswer, { speak: true });
   });
 
   askAgainButton.addEventListener('click', () => {
@@ -983,26 +1084,26 @@ if (homePage) {
     VoidFeedback.show(voiceFeedback, VOICE_UNAVAILABLE_MESSAGE, { type: 'error' });
   };
 
-  readAloudButton.addEventListener('click', async () => {
-    if (readControlSettings().voicePlayback === false) {
-      return;
-    }
+  // Automatic readings fail quietly into a hint: the answer is on screen and Read aloud remains.
+  const readVerdict = ({ automatic = false } = {}) => {
+    const showReadingProblem = () => {
+      resetReadAloudButton();
+      if (automatic) {
+        VoidFeedback.show(voiceFeedback, 'Select Read aloud to hear the answer.', { type: 'info', announce: false });
+      } else {
+        showVoiceUnavailable();
+      }
+    };
 
-    if (!('speechSynthesis' in window) || !window.speechSynthesis || typeof SpeechSynthesisUtterance !== 'function') {
-      showVoiceUnavailable();
-      return;
-    }
-
-    const synthesis = window.speechSynthesis;
-    if (synthesis.speaking) {
-      stopReading();
+    if (!speechSupported()) {
+      if (!automatic) showVoiceUnavailable();
       return;
     }
 
     try {
       const reading = speakFlatMarvin(`${verdictAnswer.textContent} ${verdictCommentary.textContent}`);
       if (!reading) {
-        showVoiceUnavailable();
+        showReadingProblem();
         return;
       }
 
@@ -1010,18 +1111,32 @@ if (homePage) {
       reading.onerror = (event) => {
         resetReadAloudButton();
         if (event.error !== 'canceled' && event.error !== 'interrupted') {
-          showVoiceUnavailable();
+          showReadingProblem();
         }
       };
       readAloudButton.setAttribute('aria-pressed', 'true');
       readAloudLabel.textContent = 'Stop reading';
       VoidFeedback.clear(voiceFeedback);
     } catch {
-      showVoiceUnavailable();
+      showReadingProblem();
     }
+  };
+
+  readAloudButton.addEventListener('click', () => {
+    if (readControlSettings().voicePlayback === false) {
+      return;
+    }
+
+    if (speechSupported() && window.speechSynthesis.speaking) {
+      stopReading();
+      return;
+    }
+
+    readVerdict();
   });
 
   const offlineRecognitionMessage = 'Voice input unavailable offline. Type your question instead.';
+  const MICROPHONE_DENIED_MESSAGE = 'Microphone blocked. Allow it in site settings to dictate, or type your question.';
   let activeRecognition = null;
 
   const resetDictationButton = () => {
@@ -1066,11 +1181,13 @@ if (homePage) {
       return;
     }
 
+    let microphoneState = 'unsupported';
     if (navigator.permissions?.query) {
       try {
         const microphonePermission = await navigator.permissions.query({ name: 'microphone' });
+        microphoneState = microphonePermission.state;
         if (microphonePermission.state === 'denied') {
-          VoidFeedback.show(dictationFeedback, 'Microphone access denied. Allow it in site settings or type your question.', { type: 'error' });
+          VoidFeedback.show(dictationFeedback, MICROPHONE_DENIED_MESSAGE, { type: 'error' });
           return;
         }
       } catch {
@@ -1114,7 +1231,7 @@ if (homePage) {
         if (connectionState === 'Offline' || navigator.onLine === false) {
           VoidFeedback.show(dictationFeedback, offlineRecognitionMessage, { type: 'error' });
         } else if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-          VoidFeedback.show(dictationFeedback, 'Microphone access denied. Allow it in site settings or type your question.', { type: 'error' });
+          VoidFeedback.show(dictationFeedback, MICROPHONE_DENIED_MESSAGE, { type: 'error' });
         } else if (event.error === 'network') {
           VoidFeedback.show(dictationFeedback, 'Voice recognition could not connect. Your typed question is still here.', { type: 'error' });
         } else {
@@ -1128,6 +1245,9 @@ if (homePage) {
 
       activeRecognition = recognition;
       recognition.start();
+      if (microphoneState === 'prompt') {
+        VoidFeedback.show(dictationFeedback, 'Your browser will ask to use the microphone. Choose Allow to dictate.', { type: 'info' });
+      }
     } catch {
       activeRecognition = null;
       resetDictationButton();
@@ -1139,15 +1259,24 @@ if (homePage) {
 
   dictationButton.addEventListener('click', startDictation);
 
-  const motionIsEnabled = () => {
-    try {
-      return localStorage.getItem('void-motion-enabled') === 'true';
-    } catch {
-      return false;
+  // Say up front when the microphone is blocked, instead of only after Dictate fails.
+  const showMicrophoneState = (state) => {
+    const showingDenied = dictationFeedback.textContent === MICROPHONE_DENIED_MESSAGE;
+    if (state === 'denied' && !showingDenied) {
+      VoidFeedback.show(dictationFeedback, MICROPHONE_DENIED_MESSAGE, { type: 'error', announce: false });
+    } else if (state !== 'denied' && showingDenied) {
+      VoidFeedback.clear(dictationFeedback);
     }
   };
+  void getPermissionState('microphone').then(({ state, permission }) => {
+    showMicrophoneState(state);
+    permission?.addEventListener('change', () => showMicrophoneState(permission.state));
+  });
 
-  if ('DeviceMotionEvent' in window && motionIsEnabled()) {
+  let shakeListening = false;
+  const startShakeListener = () => {
+    if (shakeListening || !('DeviceMotionEvent' in window) || !motionIsEnabled()) return;
+    shakeListening = true;
     let previousAcceleration = null;
     let lastShakeAt = 0;
 
@@ -1176,12 +1305,50 @@ if (homePage) {
         if (change >= threshold && now - lastShakeAt > 1400) {
           lastShakeAt = now;
           const question = questionInput.value.trim() || submittedQuestion.textContent.trim();
-          revealAnswer(question, homePage.classList.contains('is-revealed') ? verdictAnswer.textContent : '');
+          revealAnswer(question, homePage.classList.contains('is-revealed') ? verdictAnswer.textContent : lastAnswer, { speak: true });
         }
       }
       previousAcceleration = currentAcceleration;
     });
-  }
+  };
+  startShakeListener();
+
+  // The shake hint doubles as the motion prompt, so access can be granted without visiting Controls.
+  const shakeNote = homePage.querySelector('.shake-note');
+  const shakeNoteText = shakeNote.querySelector('[data-shake-copy]');
+  const enableMotionButton = shakeNote.querySelector('[data-enable-motion]');
+  const MOTION_PROMPTS = {
+    enabled: ['Motion enabled. Shake your phone to decide.', 'success'],
+    unverified: ['Motion enabled. Shake your phone to decide.', 'success'],
+    denied: ['Shake is blocked. Allow motion in site settings.', 'error'],
+    'needs-settings': ['Allow motion for this site in browser settings, then try again.', 'info'],
+    error: ['Motion could not be enabled. Consult the void still works.', 'error'],
+  };
+  const updateShakeNote = async (result) => {
+    if (!supportsMotion()) {
+      shakeNote.hidden = true;
+      return;
+    }
+    const { state } = await getPermissionState('accelerometer');
+    const denied = state === 'denied' || result === 'denied';
+    shakeNote.hidden = false;
+    enableMotionButton.hidden = denied || motionIsEnabled();
+    if (result) {
+      const [message, type] = MOTION_PROMPTS[result];
+      VoidFeedback.show(shakeNoteText, message, { type });
+    } else {
+      VoidFeedback.show(shakeNoteText, denied ? MOTION_PROMPTS.denied[0] : 'Or shake to decide.', { announce: false });
+    }
+  };
+  enableMotionButton.addEventListener('click', async () => {
+    const result = await requestMotionAccess();
+    if (result === 'enabled' || result === 'unverified') startShakeListener();
+    await updateShakeNote(result === 'unsupported' ? 'error' : result);
+    // The button disappears once motion is settled, so focus moves to the next action.
+    if (enableMotionButton.hidden) submitButton.focus();
+  });
+  window.addEventListener('voidmotionchange', startShakeListener);
+  void updateShakeNote();
 
   window.addEventListener('voidconnectionchange', (event) => {
     if (event.detail.state === 'Offline' && activeRecognition) {
@@ -1289,18 +1456,6 @@ if (controlPage) {
       voicePlaybackStatus.textContent = 'Available offline · Uses a local voice. No microphone permission is needed.';
     } else {
       voicePlaybackStatus.textContent = 'Ready · Uses browser speech synthesis. No microphone permission is needed; offline use requires a local voice.';
-    }
-  };
-
-  const getPermissionState = async (name) => {
-    if (!navigator.permissions?.query) {
-      return { state: 'unsupported', permission: null };
-    }
-    try {
-      const permission = await navigator.permissions.query({ name });
-      return { state: permission.state, permission };
-    } catch {
-      return { state: 'unsupported', permission: null };
     }
   };
 
@@ -1491,58 +1646,28 @@ if (controlPage) {
     updateHapticStatus();
   });
 
+  const MOTION_RESULTS = {
+    enabled: ['Enabled', 'Motion is enabled. Shaking works without a connection.',
+      'Motion enabled for this device. No connection is needed.', 'success'],
+    unverified: ['Status unavailable', 'Motion preference is on, but this browser cannot verify permission. Shaking works if sensor events are delivered.',
+      'Motion preference saved. The browser could not verify sensor permission.', 'info'],
+    denied: ['Denied', 'Motion permission is denied. Allow it in browser settings; internet access is not required.',
+      'Motion permission denied. Consult the void still works.', 'error'],
+    'needs-settings': ['Not enabled', 'Grant motion permission in this site’s browser settings. Internet access is not required.',
+      'Motion permission needs approval in this site’s browser settings.', 'info'],
+    error: ['Status unavailable', 'Motion permission could not be verified. Consult the void still works.',
+      'Motion access could not be verified. Consult the void still works.', 'error'],
+  };
+
   motionButton.addEventListener('click', async () => {
-    const hasMotionApi = 'DeviceMotionEvent' in window;
-    const touchDevice = navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches;
-    if (!hasMotionApi || !touchDevice) {
+    const result = await requestMotionAccess();
+    if (result === 'unsupported') {
       setMotionStatus('Unsupported', 'This device/browser does not support motion sensing. Consult the void still works.');
       return;
     }
-
-    let permissionGrantedByRequest = false;
-    try {
-      if (typeof DeviceMotionEvent.requestPermission === 'function') {
-        const permission = await DeviceMotionEvent.requestPermission();
-        if (permission !== 'granted') {
-          setMotionStatus('Denied', 'Motion permission is denied. Allow it in browser settings; internet access is not required.');
-          VoidFeedback.show(memoryFeedback, 'Motion permission denied. Consult the void still works.', { type: 'error' });
-          return;
-        }
-        permissionGrantedByRequest = true;
-      }
-
-      const permission = await getPermissionState('accelerometer');
-      if (permission.state === 'denied') {
-        setMotionStatus('Denied', 'Motion permission is denied. Allow it in browser settings; internet access is not required.');
-        VoidFeedback.show(memoryFeedback, 'Motion permission denied. Consult the void still works.', { type: 'error' });
-        return;
-      }
-
-      if (permission.state === 'prompt' && !permissionGrantedByRequest) {
-        localStorage.removeItem('void-motion-enabled');
-        setMotionStatus('Not enabled', 'Grant motion permission in this site’s browser settings. Internet access is not required.');
-        VoidFeedback.show(memoryFeedback, 'Motion permission needs approval in this site’s browser settings.', { type: 'info' });
-        return;
-      }
-
-      localStorage.setItem('void-motion-enabled', 'true');
-      if (permission.state === 'unsupported' && !permissionGrantedByRequest) {
-        setMotionStatus('Status unavailable', 'Motion preference is on, but this browser cannot verify permission. Shaking works if sensor events are delivered.');
-        VoidFeedback.show(memoryFeedback, 'Motion preference saved. The browser could not verify sensor permission.', { type: 'info' });
-      } else {
-        setMotionStatus('Enabled', 'Motion is enabled. Shaking works without a connection.');
-        VoidFeedback.show(memoryFeedback, 'Motion enabled for this device. No connection is needed.', { type: 'success' });
-      }
-    } catch {
-      const permission = await getPermissionState('accelerometer');
-      if (permission.state === 'denied') {
-        setMotionStatus('Denied', 'Motion permission is denied. Allow it in browser settings; internet access is not required.');
-        VoidFeedback.show(memoryFeedback, 'Motion permission denied. Consult the void still works.', { type: 'error' });
-      } else {
-        setMotionStatus('Status unavailable', 'Motion permission could not be verified. Consult the void still works.');
-        VoidFeedback.show(memoryFeedback, 'Motion access could not be verified. Consult the void still works.', { type: 'error' });
-      }
-    }
+    const [label, guidance, message, type] = MOTION_RESULTS[result];
+    setMotionStatus(label, guidance);
+    VoidFeedback.show(memoryFeedback, message, { type });
   });
 
   offlineSetupRetryButton.addEventListener('click', async () => {
