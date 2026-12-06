@@ -1,5 +1,5 @@
 (async () => {
-const OFFLINE_CACHE_NAME = 'the-void-cache-v23';
+const OFFLINE_CACHE_NAME = 'the-void-cache-v24';
 const OFFLINE_READINESS_MARKER = '__void_offline_readiness__';
 const statusPills = [...document.querySelectorAll('[data-app-status]')];
 
@@ -1636,6 +1636,11 @@ if (controlPage) {
   const microphoneStatus = controlPage.querySelector('#microphone-status');
   const microphoneGuidance = controlPage.querySelector('#microphone-guidance');
   const microphoneRecovery = controlPage.querySelector('#mic-recovery-steps');
+  const motionRecovery = controlPage.querySelector('#motion-recovery-steps');
+  // Safari has no per-site motion setting; a denial lasts until the site's data is cleared.
+  if (isAppleMobile) {
+    motionRecovery.textContent = 'Close this site and reopen it, then tap Enable motion. Still blocked? Settings → Safari → Advanced → Website Data → remove this site → try again';
+  }
   const recognitionStatus = controlPage.querySelector('#speech-recognition-status');
   const recognitionGuidance = controlPage.querySelector('#speech-recognition-guidance');
   const motionSupportNote = controlPage.querySelector('#motion-support-note');
@@ -1671,6 +1676,7 @@ if (controlPage) {
     motionStatus.classList.toggle('permission-unsupported', state === 'Unsupported');
     motionStatus.classList.toggle('permission-supported', state === 'Enabled');
     motionSupportNote.textContent = guidance;
+    motionRecovery.hidden = state !== 'Denied';
     motionButton.disabled = state === 'Unsupported' || state === 'Enabled';
     const buttonText = state === 'Enabled' ? 'Motion enabled' : state === 'Unsupported' ? 'Motion unsupported' : 'Enable motion';
     motionEnableDesktop.textContent = buttonText === 'Enable motion' ? 'Enable motion on a compatible mobile device' : buttonText;
@@ -1946,6 +1952,7 @@ if (controlPage) {
     }
     const [label, guidance, message, type] = MOTION_RESULTS[result];
     setMotionStatus(label, guidance);
+    motionRecovery.hidden = result !== 'denied' && result !== 'needs-settings';
     VoidFeedback.show(memoryFeedback, message, { type });
   });
 
