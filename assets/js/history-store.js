@@ -37,10 +37,10 @@ export class HistoryStore {
     const check = this.db.transaction('meta');
     const migrated = await requestResult(check.objectStore('meta').get('migrated'));
     if (!migrated) {
-      const legacy = JSON.parse(legacyStorage.getItem('void-history-entries') || '[]');
+      const legacy = JSON.parse(legacyStorage?.getItem('void-history-entries') || '[]');
       if (!Array.isArray(legacy)) throw new Error('Existing history is malformed. It has not been removed.');
       const entries = [
-        ...(legacyStorage.getItem('void-history-cleared') === 'true' ? [] : seeds),
+        ...(legacyStorage?.getItem('void-history-cleared') === 'true' ? [] : seeds),
         ...legacy,
       ].map((entry, index) => this.normalize({
         ...entry,
@@ -100,6 +100,13 @@ export class HistoryStore {
 
   list() {
     return this.records;
+  }
+
+  close() {
+    this.db?.close();
+    this.db = null;
+    this.records = [];
+    this.pendingCount = 0;
   }
 
   async mutate(id, transform) {

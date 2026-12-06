@@ -1,5 +1,5 @@
 (async () => {
-const OFFLINE_CACHE_NAME = 'the-void-cache-v16';
+const OFFLINE_CACHE_NAME = 'the-void-cache-v17';
 const OFFLINE_READINESS_MARKER = '__void_offline_readiness__';
 const statusPills = [...document.querySelectorAll('[data-app-status]')];
 
@@ -244,9 +244,48 @@ const showSyncStatus = (state) => {
 window.addEventListener('voidsyncstatus', (event) => showSyncStatus(event.detail));
 
 // Initialization finishes before history-dependent controls become interactive.
-const storageButtons = [...document.querySelectorAll('.consult-btn, .clear-history, #edit-history, #delete-history')];
+const storageButtons = [...document.querySelectorAll('.consult-btn, .clear-history, #edit-history, #delete-history, #auth-sign-in, #auth-create, #auth-google, #auth-reset')];
 storageButtons.forEach((button) => { button.disabled = true; });
+// Credentials must never be submitted natively (GET would put them in the URL).
+document.querySelector('#auth-form')?.addEventListener('submit', (event) => event.preventDefault());
 await window.VoidHistory.ready;
+
+// Private pages are only shown to a signed-in user; anyone else is sent to sign in.
+const authPage = document.querySelector('.void-auth');
+const protectedPage = Boolean(document.querySelector('.void-home, .void-history, .void-controls'));
+const authRequired = window.VoidHistory.authRequired;
+const renderedUid = window.VoidHistory.user?.uid ?? null;
+const leaveForSignIn = (signedOut) => {
+  document.documentElement.dataset.auth = 'signed-out';
+  const next = window.location.pathname.split('/').pop() || 'index.html';
+  window.location.replace(signedOut ? 'signin.html?signed-out=1' : `signin.html?next=${encodeURIComponent(next)}`);
+};
+const handleOwnerChange = (uid) => {
+  if (!authRequired || !protectedPage || uid === renderedUid) return;
+  if (!uid) {
+    leaveForSignIn(true);
+    return;
+  }
+  // Another account signed in elsewhere: never leave this account's data on screen.
+  document.documentElement.dataset.auth = 'switching';
+  window.location.reload();
+};
+if (authRequired && protectedPage && !renderedUid) {
+  leaveForSignIn(false);
+  return;
+}
+window.addEventListener('voidauthchange', (event) => handleOwnerChange(event.detail.user?.uid ?? null));
+const checkStoredOwner = () => {
+  try {
+    const stored = localStorage.getItem('void-auth-uid');
+    if (stored !== null) handleOwnerChange(stored || null);
+  } catch {
+    // Firebase still reports the change through voidauthchange.
+  }
+};
+window.addEventListener('pageshow', (event) => { if (event.persisted) checkStoredOwner(); });
+window.addEventListener('storage', (event) => { if (event.key === 'void-auth-uid') checkStoredOwner(); });
+
 showSyncStatus(window.VoidHistory.status);
 storageButtons.forEach((button) => { button.disabled = false; });
 const readHistoryEntries = () => window.VoidHistory.list();
@@ -1435,6 +1474,48 @@ if (controlPage) {
     });
     if (confirmed) await clearHistory();
   });
+
+  const accountSection = controlPage.querySelector('.account-section');
+  const accountEmail = controlPage.querySelector('.account-email');
+  const signOutButton = controlPage.querySelector('.account-sign-out');
+  const accountFeedback = controlPage.querySelector('.account-feedback');
+  const signedInUser = window.VoidHistory.user;
+  accountSection.hidden = !signedInUser;
+  if (signedInUser) {
+    accountEmail.textContent = signedInUser.email || signedInUser.displayName || 'your account';
+  }
+
+  const signOut = async () => {
+    signOutButton.disabled = true;
+    signOutButton.setAttribute('aria-busy', 'true');
+    signOutButton.textContent = 'Signing out…';
+    try {
+      await window.VoidHistory.signOut();
+    } catch (error) {
+      VoidFeedback.show(accountFeedback, `You're still signed in: ${error.message}`, {
+        type: 'error',
+        action: { label: 'Try again', onClick: () => void signOut() },
+      });
+      signOutButton.disabled = false;
+      signOutButton.removeAttribute('aria-busy');
+      signOutButton.textContent = 'Sign out';
+    }
+  };
+
+  signOutButton.addEventListener('click', async () => {
+    const pending = window.VoidHistory.pendingCount;
+    if (pending > 0) {
+      const confirmed = await VoidFeedback.confirm({
+        title: 'Sign out before syncing?',
+        message: `${pending} ${pending === 1 ? 'change hasn\'t' : 'changes haven\'t'} synced to your account yet. They stay saved on this device and sync the next time you sign in here.`,
+        confirmLabel: 'Sign out',
+        cancelLabel: 'Stay signed in',
+        returnFocus: signOutButton,
+      });
+      if (!confirmed) return;
+    }
+    await signOut();
+  });
 }
 
 const offlinePage = document.querySelector('.void-offline');
@@ -1536,6 +1617,208 @@ if (offlinePage) {
   window.addEventListener('voidconnectionchange', (event) => {
     setOnlineMessageVisible(event.detail.state === 'Online');
   });
+}
+
+if (authPage) {
+  const params = new URLSearchParams(window.location.search);
+  const privatePages = ['index.html', 'history.html', 'control.html'];
+  const nextPage = privatePages.includes(params.get('next')) ? params.get('next') : 'index.html';
+  const form = authPage.querySelector('#auth-form');
+  const emailInput = authPage.querySelector('#auth-email');
+  const passwordInput = authPage.querySelector('#auth-password');
+  const signInButton = authPage.querySelector('#auth-sign-in');
+  const createButton = authPage.querySelector('#auth-create');
+  const googleButton = authPage.querySelector('#auth-google');
+  const resetButton = authPage.querySelector('#auth-reset');
+  const offlineNote = authPage.querySelector('#auth-offline-note');
+  const authFeedback = authPage.querySelector('#auth-feedback');
+  const actionButtons = [signInButton, createButton, googleButton, resetButton];
+  const fieldErrors = new Map([
+    [emailInput, authPage.querySelector('#auth-email-error')],
+    [passwordInput, authPage.querySelector('#auth-password-error')],
+  ]);
+  let busy = false;
+  let online = connectionState === 'Online';
+
+  const proceed = () => window.location.replace(nextPage);
+
+  const sameAccountMessage = 'That email and password don\'t match an account. Check them, or create an account.';
+  const authMessages = {
+    'auth/invalid-credential': sameAccountMessage,
+    'auth/invalid-login-credentials': sameAccountMessage,
+    'auth/wrong-password': sameAccountMessage,
+    'auth/user-not-found': sameAccountMessage,
+    'auth/email-already-in-use': 'An account already uses this email. Sign in instead, or reset your password.',
+    'auth/invalid-email': 'Enter a valid email address, like name@example.com.',
+    'auth/missing-email': 'Enter your email address.',
+    'auth/weak-password': 'Use a password with at least 6 characters.',
+    'auth/missing-password': 'Enter your password.',
+    'auth/too-many-requests': 'Too many attempts. Wait a few minutes, or reset your password.',
+    'auth/network-request-failed': 'Couldn\'t reach the sign-in service. Check your connection and try again.',
+    'auth/popup-closed-by-user': 'Google sign-in was closed before it finished. Try again when you\'re ready.',
+    'auth/cancelled-popup-request': 'Google sign-in was closed before it finished. Try again when you\'re ready.',
+    'auth/operation-not-allowed': 'This sign-in method isn\'t turned on for this app yet.',
+    'auth/unauthorized-domain': 'Google sign-in isn\'t allowed on this web address yet.',
+    'auth/user-disabled': 'This account has been disabled.',
+  };
+  const fieldForError = {
+    'auth/invalid-email': emailInput,
+    'auth/missing-email': emailInput,
+    'auth/email-already-in-use': emailInput,
+    'auth/weak-password': passwordInput,
+    'auth/missing-password': passwordInput,
+  };
+
+  const clearAuthErrors = () => {
+    for (const [input, error] of fieldErrors) {
+      input.removeAttribute('aria-invalid');
+      input.setAttribute('aria-describedby', input.dataset.describedby || '');
+      if (!input.getAttribute('aria-describedby')) input.removeAttribute('aria-describedby');
+      error.hidden = true;
+      error.textContent = '';
+    }
+  };
+  for (const input of fieldErrors.keys()) {
+    input.dataset.describedby = input.getAttribute('aria-describedby') || '';
+  }
+
+  const setFieldError = (input, message) => {
+    const error = fieldErrors.get(input);
+    error.textContent = message;
+    error.hidden = false;
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-describedby', [input.dataset.describedby, error.id].filter(Boolean).join(' '));
+  };
+
+  const validate = ({ needsPassword, newPassword }) => {
+    clearAuthErrors();
+    const problems = [];
+    const email = emailInput.value.trim();
+    if (!email) problems.push([emailInput, 'Enter your email address.']);
+    else if (emailInput.validity.typeMismatch) problems.push([emailInput, 'Enter a valid email address, like name@example.com.']);
+    if (needsPassword && !passwordInput.value) problems.push([passwordInput, 'Enter your password.']);
+    else if (newPassword && passwordInput.value.length < 6) problems.push([passwordInput, 'Use a password with at least 6 characters.']);
+    for (const [input, message] of problems) setFieldError(input, message);
+    if (problems.length) {
+      problems[0][0].focus();
+      VoidFeedback.show(authFeedback, `Check ${problems.length === 1 ? 'the highlighted field' : 'the highlighted fields'}: ${problems.map(([, message]) => message).join(' ')}`, { type: 'error' });
+      return false;
+    }
+    return true;
+  };
+
+  const updateAvailability = () => {
+    const blocked = !authRequired || !online;
+    offlineNote.hidden = online || !authRequired;
+    for (const button of actionButtons) button.disabled = busy || blocked;
+  };
+
+  const runAuthAction = async (button, busyLabel, action, retry) => {
+    const label = button.textContent;
+    busy = true;
+    updateAvailability();
+    button.setAttribute('aria-busy', 'true');
+    button.textContent = busyLabel;
+    VoidFeedback.show(authFeedback, busyLabel, { type: 'info' });
+    try {
+      return await action();
+    } catch (error) {
+      console.error('Authentication failed:', error);
+      const message = authMessages[error.code] || `Something went wrong: ${error.message}`;
+      const field = fieldForError[error.code];
+      if (field) {
+        setFieldError(field, message);
+        field.focus();
+      }
+      VoidFeedback.show(authFeedback, message, {
+        type: 'error',
+        action: error.code === 'auth/network-request-failed' || !field ? { label: 'Try again', onClick: retry } : undefined,
+      });
+      return null;
+    } finally {
+      busy = false;
+      button.removeAttribute('aria-busy');
+      button.textContent = label;
+      updateAvailability();
+    }
+  };
+
+  const submit = async (intent) => {
+    const creating = intent === 'create';
+    if (!validate({ needsPassword: true, newPassword: creating })) return;
+    const button = creating ? createButton : signInButton;
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+    const done = await runAuthAction(
+      button,
+      creating ? 'Creating account…' : 'Signing in…',
+      async () => {
+        await (creating ? window.VoidHistory.createAccount(email, password) : window.VoidHistory.signIn(email, password));
+        return true;
+      },
+      () => void submit(intent),
+    );
+    if (done) {
+      VoidFeedback.show(authFeedback, creating ? 'Account created. Opening the void…' : 'Signed in. Opening the void…', { type: 'success' });
+      proceed();
+    }
+  };
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    void submit(event.submitter?.value === 'create' ? 'create' : 'signin');
+  });
+
+  const signInWithGoogle = async () => {
+    clearAuthErrors();
+    const result = await runAuthAction(googleButton, 'Opening Google…', () => window.VoidHistory.signInWithGoogle(), () => void signInWithGoogle());
+    if (result === 'signed-in') {
+      VoidFeedback.show(authFeedback, 'Signed in with Google. Opening the void…', { type: 'success' });
+      proceed();
+    }
+  };
+  googleButton.addEventListener('click', () => void signInWithGoogle());
+
+  const resetPassword = async () => {
+    if (!validate({ needsPassword: false, newPassword: false })) return;
+    const email = emailInput.value.trim();
+    const sent = await runAuthAction(resetButton, 'Sending reset link…', async () => {
+      await window.VoidHistory.resetPassword(email);
+      return true;
+    }, () => void resetPassword());
+    if (sent) {
+      VoidFeedback.show(authFeedback, `If an account exists for ${email}, a password reset link is on its way. Check your inbox.`, { type: 'success' });
+    }
+  };
+  resetButton.addEventListener('click', () => void resetPassword());
+
+  window.addEventListener('voidconnectionchange', (event) => {
+    online = event.detail.state === 'Online';
+    updateAvailability();
+  });
+
+  if (!authRequired) {
+    VoidFeedback.show(authFeedback, 'Accounts aren\'t set up on this copy of the app. Your decisions are saved on this device only.', {
+      type: 'info',
+      action: { label: 'Go to Ask', onClick: () => window.location.assign('index.html') },
+    });
+  } else if (window.VoidHistory.user) {
+    proceed();
+  } else {
+    if (params.has('signed-out')) {
+      VoidFeedback.show(authFeedback, 'You\'re signed out. Your decisions are hidden on this device until you sign in again.', { type: 'success' });
+    }
+    window.addEventListener('voidauthchange', (event) => {
+      if (event.detail.user && !busy) proceed();
+    });
+    window.VoidHistory.completeRedirect().catch((error) => {
+      VoidFeedback.show(authFeedback, authMessages[error.code] || `Google sign-in didn't finish: ${error.message}`, {
+        type: 'error',
+        action: { label: 'Try again', onClick: () => void signInWithGoogle() },
+      });
+    });
+  }
+  updateAvailability();
 }
 })().catch((error) => {
   console.error('Application initialization failed:', error);

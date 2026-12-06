@@ -615,6 +615,11 @@ html[data-reduce-motion] *::after {
   animation-iteration-count: 1 !important;
 }
 
+/* Hides private content while a signed-out or switched-account page navigates away. */
+html[data-auth] .page-frame {
+  visibility: hidden;
+}
+
 @media (max-width: 1100px) and (min-width: 901px) {
   .topbar {
     padding-right: 4.45%;

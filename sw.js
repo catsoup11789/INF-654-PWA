@@ -1,4 +1,4 @@
-const CACHE_NAME = 'the-void-cache-v16';
+const CACHE_NAME = 'the-void-cache-v17';
 const READINESS_MARKER = '__void_offline_readiness__';
 const CORE_ASSETS = [
   './index.html',
@@ -6,6 +6,7 @@ const CORE_ASSETS = [
   './about.html',
   './control.html',
   './offline.html',
+  './signin.html',
   './assets/css/materialize.min.css',
   './assets/css/tokens.css',
   './assets/css/controls.css',
@@ -14,6 +15,7 @@ const CORE_ASSETS = [
   './assets/css/control.css',
   './assets/css/about.css',
   './assets/css/offline.css',
+  './assets/css/auth.css',
   './assets/js/feedback.js',
   './assets/js/app.js',
   './assets/js/firebase-config.js',
@@ -187,7 +189,8 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     (async () => {
-      const cachedResponse = await caches.match(event.request);
+      // Pages read their query parameters in the browser, so cached HTML matches any query string.
+      const cachedResponse = await caches.match(event.request, { ignoreSearch: event.request.mode === 'navigate' });
       if (cachedResponse) {
         return cachedResponse;
       }

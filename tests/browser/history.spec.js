@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { collectPageErrors, signUp, useLocalMode } from './auth-helpers.js';
 
 test('online CRUD, offline CRUD and reconnect preserve IDs and do not duplicate records', async ({ page, context }) => {
-  const errors = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/index.html?firebase-emulator=1');
+  const errors = collectPageErrors(page);
+  await signUp(page);
   await expect(page.locator('.sync-notice')).toContainText('All changes synced');
   await expect(page.locator('[data-offline-readiness]')).toHaveText('Saved for offline use');
   await page.locator('#question').fill('Browser online decision?');
@@ -13,7 +13,7 @@ test('online CRUD, offline CRUD and reconnect preserve IDs and do not duplicate 
   const id = await page.evaluate(() => window.VoidHistory.list().find((entry) => entry.question === 'Browser online decision?').id);
 
   await page.goto('/history.html');
-  await expect(page.locator('.log-count')).toContainText('06');
+  await expect(page.locator('.log-count')).toContainText('01');
   await page.locator(`[data-id="${id}"]`).click();
   await page.locator('#edit-history').click();
   await page.locator('#edit-answer').fill('Online edited answer.');
@@ -38,7 +38,7 @@ test('online CRUD, offline CRUD and reconnect preserve IDs and do not duplicate 
   await expect(page.locator('#save-confirmation')).toContainText('Saved in IndexedDB');
   const offlineId = await page.evaluate(() => window.VoidHistory.list().find((entry) => entry.question === 'Browser offline decision?').id);
   await page.goto('/history.html');
-  await expect(page.locator('.log-count')).toContainText('07');
+  await expect(page.locator('.log-count')).toContainText('02');
   await page.locator(`[data-id="${id}"]`).click();
   await page.locator('#delete-history').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete decision' }).click();
@@ -67,7 +67,7 @@ test('online CRUD, offline CRUD and reconnect preserve IDs and do not duplicate 
     });
     return response.json();
   });
-  expect(cloud.documents).toHaveLength(7);
+  expect(cloud.documents).toHaveLength(2);
   expect(cloud.documents.find((document) => document.fields.id.stringValue === id).fields.deleted.booleanValue).toBe(true);
   expect(cloud.documents.find((document) => document.fields.id.stringValue === id).fields.answer.stringValue).toBe('Offline edited answer.');
   expect(cloud.documents.filter((document) => document.fields.id.stringValue === offlineId)).toHaveLength(1);
@@ -80,9 +80,7 @@ test('online CRUD, offline CRUD and reconnect preserve IDs and do not duplicate 
 });
 
 test('local history remains usable without Firebase configuration and clear persists', async ({ page }) => {
-  await page.route('**/assets/js/firebase-config.js', (route) => route.fulfill({
-    contentType: 'application/javascript', body: 'window.VOID_FIREBASE_CONFIG = {};',
-  }));
+  await useLocalMode(page);
   await page.goto('/history.html');
   await expect(page.locator('.sync-notice')).toContainText('not configured');
   await expect(page.locator('.history-entry')).toHaveCount(5);
@@ -102,6 +100,7 @@ test('local history remains usable without Firebase configuration and clear pers
 });
 
 test('routine storage status appears only in Controls while errors remain visible', async ({ page }) => {
+  await signUp(page);
   for (const path of ['index.html', 'history.html', 'about.html', 'offline.html']) {
     await page.goto(`/${path}?firebase-emulator=1`);
     await expect(page.locator('.sync-notice')).toContainText('All changes synced');
@@ -124,6 +123,7 @@ test('routine storage status appears only in Controls while errors remain visibl
 });
 
 test('unavailable IndexedDB produces an error without falsely confirming saves', async ({ page }) => {
+  await useLocalMode(page);
   await page.addInitScript(() => {
     Object.defineProperty(window, 'indexedDB', { value: undefined });
   });

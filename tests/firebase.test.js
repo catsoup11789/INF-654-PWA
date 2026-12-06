@@ -31,6 +31,7 @@ test('Firestore rules enforce private ownership, shape, immutable IDs and deleti
   assert.equal((await fetch(url)).status, 403);
   assert.equal((await fetch(url, { headers: { Authorization: `Bearer ${other.idToken}` } })).status, 403);
   assert.equal((await write(record, other.idToken)).status, 403);
+  assert.equal((await fetch(url.replace('/rules-record', ''), { headers: { Authorization: `Bearer ${other.idToken}` } })).status, 403);
   assert.equal((await write({ ...record, id: 'another-id' })).status, 403);
   assert.equal((await write({ ...record, question: '' })).status, 403);
   assert.equal((await write({ ...record, createdAt: 'different' })).status, 403);

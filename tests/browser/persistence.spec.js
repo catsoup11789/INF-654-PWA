@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
+import { signUp } from './auth-helpers.js';
 
 test('history and offline operations survive restarting the browser with the same profile', async ({ playwright, browserName }, testInfo) => {
   const profile = testInfo.outputPath('persistent-profile');
   let context = await playwright[browserName].launchPersistentContext(profile, { headless: true });
   try {
     let page = await context.newPage();
-    await page.goto('http://127.0.0.1:8080/index.html');
+    await signUp(page);
     await expect(page.locator('[data-offline-readiness]')).toHaveText('Saved for offline use');
     await context.setOffline(true);
     await page.locator('#question').fill('Keep this after restart?');
@@ -14,6 +15,8 @@ test('history and offline operations survive restarting the browser with the sam
     const id = await page.evaluate(() => window.VoidHistory.list()[0].id);
     await context.close();
     context = await playwright[browserName].launchPersistentContext(profile, { headless: true, offline: true });
+    // The emulator choice lives in sessionStorage, which a browser restart clears.
+    await context.addInitScript(() => sessionStorage.setItem('void-emulator', '1'));
     page = await context.newPage();
     await page.goto('http://127.0.0.1:8080/history.html');
     await expect(page.locator(`[data-id="${id}"]`)).toContainText('Keep this after restart?');
@@ -30,7 +33,11 @@ test('history and offline operations survive restarting the browser with the sam
 test.describe('unintercepted cloud transport', () => {
 test.use({ serviceWorkers: 'block' });
 test('tabs refresh shared records and cloud failures keep local edits retryable', async ({ page, context }) => {
-  await page.goto('/history.html?firebase-emulator=1');
+  await signUp(page);
+  await page.locator('#question').fill('Shared tab decision?');
+  await page.locator('.consult-btn').click();
+  await expect(page.locator('#save-confirmation')).toContainText('Saved in IndexedDB');
+  await page.goto('/history.html');
   await expect(page.locator('.sync-notice')).toContainText('All changes synced');
   const second = await context.newPage();
   await second.goto('http://127.0.0.1:8080/history.html?firebase-emulator=1');

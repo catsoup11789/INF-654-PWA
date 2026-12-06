@@ -154,6 +154,15 @@
 
 .memory-section { grid-area: memory; }
 
+.account-section[hidden] {
+  display: none;
+}
+
+.account-email {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
 .control-panel {
   display: flex;
   min-width: 0;
