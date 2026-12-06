@@ -3,12 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0b0e12" />
+    <meta name="theme-color" content="#1c1c1e" />
     <meta name="description" content="The Void control panel with Marvin settings and permissions audit." />
     <title>The Void | Control Panel</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/png" href="assets/icons/the-void-icon-192.png" />
-    <link rel="stylesheet" href="assets/css/materialize.min.css" />
     <link rel="stylesheet" href="assets/css/tokens.css" />
     <link rel="stylesheet" href="assets/css/controls.css" />
     <link rel="stylesheet" href="assets/css/control.css" />
@@ -20,27 +19,26 @@
   <body class="void-controls">
     <div class="page-frame">
       <header class="topbar">
-        <div class="brand-lockup">
-          <img src="assets/images/the-void.png" alt="The Void logo" class="brand-logo" />
-          <span class="mobile-brand-mark" aria-hidden="true"></span>
-          <span class="mobile-brand-word" aria-hidden="true">the void.</span>
+        <div class="wordmark" role="img" aria-label="The Void">
+          <span class="wordmark-the" aria-hidden="true">The</span>
+          <span class="wordmark-word" aria-hidden="true">V<img class="wordmark-eye" src="assets/images/brand/void-eye-dark.svg" alt="" />ID</span>
         </div>
 
         <nav class="top-nav" aria-label="Main navigation">
           <a href="index.html" class="nav-pill">
-            <img src="assets/images/ask.svg" alt="" class="nav-icon-svg" />
+            <span class="icon icon-ask" aria-hidden="true"></span>
             <span>Ask</span>
           </a>
           <a href="history.html" class="nav-pill">
-            <img src="assets/images/log.svg" alt="" class="nav-icon-svg" />
-            <span>Log</span>
+            <span class="icon icon-history" aria-hidden="true"></span>
+            <span>History</span>
           </a>
-          <a href="control.html" class="active nav-pill" aria-current="page">
-            <img src="assets/images/controls.svg" alt="" class="nav-icon-svg" />
-            <span>Controls</span>
+          <a href="control.html" class="nav-pill" aria-current="page">
+            <span class="icon icon-settings" aria-hidden="true"></span>
+            <span>Settings</span>
           </a>
           <a href="about.html" class="nav-pill">
-            <img src="assets/images/about.svg" alt="" class="nav-icon-svg" />
+            <span class="icon icon-about" aria-hidden="true"></span>
             <span>About</span>
           </a>
         </nav>
@@ -60,113 +58,103 @@
               <span class="status-value" data-offline-readiness>Saving...</span>
             </span>
           </span>
-          <span class="status-announcer" data-status-announcer></span>
+          <span class="status-announcer" data-status-announcer role="status" aria-live="polite" aria-atomic="true"></span>
         </div>
       </header>
 
-      <main class="control-main">
-        <section class="control-intro" aria-labelledby="control-title">
-          <p class="control-eyebrow">Control panel</p>
-          <h1 id="control-title">
-            <span class="control-title-desktop">Fine-tune the futility.</span>
-            <span class="control-title-mobile">Fine-tune<br />the futility.</span>
-          </h1>
-          <p class="control-subtitle">The settings are adjustable. My disposition is not.</p>
+      <main class="main-content control-main">
+        <section class="page-intro" aria-labelledby="control-title">
+          <p class="eyebrow">Preferences</p>
+          <h1 class="page-title" id="control-title">Settings</h1>
+          <p>The settings are adjustable. My disposition is not.</p>
         </section>
 
-        <section class="device-profile" aria-label="Device profile">
-          <img src="assets/images/control-monitor.svg" alt="" />
+        <section class="card device-profile" aria-label="Device profile">
+          <span class="icon icon-monitor" aria-hidden="true"></span>
           <strong id="device-mode">Desktop mode</strong>
-          <p>Consult the void is your primary trigger. Motion and haptics depend on device support and permissions; internet access is not required.</p>
+          <p>Get a decision is your primary trigger. Motion and haptics depend on device support and permissions; internet access is not required.</p>
         </section>
 
-        <section class="offline-setup-retry" id="offline-setup-retry" hidden>
+        <section class="app-notice has-error offline-setup-retry" id="offline-setup-retry" hidden>
           <p>Offline setup is incomplete. Reconnect and retry saving the core experience.</p>
           <button class="retry-offline-setup" id="retry-offline-setup" type="button">Retry offline setup</button>
         </section>
 
         <div class="control-grid">
           <section class="control-section motion-section" aria-labelledby="motion-section-title">
-            <h2 class="control-section-label" id="motion-section-title">01 / Shake &amp; accessibility</h2>
-            <div class="control-panel motion-panel">
-              <div class="sensitivity-heading">
-                <label for="sensitivity">Shake sensitivity</label>
-                <output id="sensitivity-value" for="sensitivity">Gentle</output>
+            <h2 class="section-title" id="motion-section-title">Motion &amp; accessibility</h2>
+            <div class="card control-panel">
+              <div class="control-sensitivity">
+                <div class="control-row-head">
+                  <label for="sensitivity">Shake sensitivity</label>
+                  <output class="label" id="sensitivity-value" for="sensitivity">Gentle</output>
+                </div>
+                <input id="sensitivity" class="control-range" type="range" min="1" max="10" step="1" value="10" aria-valuetext="Gentle shake" />
+                <div class="control-range-labels label" aria-hidden="true">
+                  <span>Firm shake</span>
+                  <span>Gentle shake</span>
+                </div>
+                <p class="control-copy">Less movement, same questionable wisdom. The on-screen button always works instead.</p>
+                <p class="label control-sensor-note" id="motion-support-note">Motion access is device-dependent and works without a connection.</p>
               </div>
-              <input id="sensitivity" class="sensitivity-range" type="range" min="1" max="10" step="1" value="10" aria-valuetext="Gentle shake" />
-              <div class="range-labels" aria-hidden="true">
-                <span>Firm shake</span>
-                <span>Gentle shake</span>
-              </div>
-              <p class="control-copy">Less movement, same questionable wisdom. The on-screen button always works instead.</p>
-              <p class="sensor-note" id="motion-support-note">Motion access is device-dependent and works without a connection.</p>
-              <div class="control-divider" aria-hidden="true"></div>
               <div class="setting-row">
                 <div class="setting-copy">
                   <label for="reduce-motion">Reduce motion</label>
-                  <p>Keep the core and answer reveals still.</p>
+                  <p>Keep answer reveals still.</p>
                 </div>
                 <label class="setting-switch" aria-label="Reduce motion">
                   <input id="reduce-motion" type="checkbox" role="switch" aria-label="Reduce motion" checked />
-                  <span class="switch-visual lever" aria-hidden="true"></span>
+                  <span class="switch-visual" aria-hidden="true"></span>
                 </label>
               </div>
             </div>
           </section>
 
           <section class="control-section permissions-section" aria-labelledby="permissions-section-title">
-            <h2 class="control-section-label" id="permissions-section-title">02 / Device &amp; permissions</h2>
-            <div class="control-panel permission-panel">
+            <h2 class="section-title" id="permissions-section-title">Device permissions</h2>
+            <div class="card control-panel">
               <section class="permission-group" aria-labelledby="motion-access-title">
-                <div class="permission-heading">
+                <div class="control-row-head">
                   <div class="permission-name">
-                    <picture>
-                      <source media="(max-width: 620px)" srcset="assets/images/control-vibrate-mobile.svg" />
-                      <img src="assets/images/control-vibrate-desktop.svg" alt="" />
-                    </picture>
+                    <span class="icon icon-vibrate" aria-hidden="true"></span>
                     <h3 id="motion-access-title">Motion access</h3>
                   </div>
-                  <span class="permission-status" id="motion-status">
+                  <span class="label permission-status" id="motion-status">
                     <span class="desktop-status">Checking</span>
                     <span class="mobile-status">Checking</span>
                   </span>
                 </div>
-                <p class="control-copy motion-desktop-copy" id="motion-desktop-copy">Motion is optional. Consult the void remains available on every device.</p>
-                <p class="control-copy motion-mobile-copy" id="motion-mobile-copy">Motion is optional. Consult the void always works instead.</p>
-                <button class="motion-enable" id="motion-enable-button" type="button">
+                <p class="control-copy motion-desktop-copy" id="motion-desktop-copy">Motion is optional. Get a decision remains available on every device.</p>
+                <p class="control-copy motion-mobile-copy" id="motion-mobile-copy">Motion is optional. Get a decision always works instead.</p>
+                <button class="btn btn-block motion-enable" id="motion-enable-button" type="button">
                   <span class="motion-enable-desktop">Enable motion on a compatible mobile device</span>
                   <span class="motion-enable-mobile">Enable motion</span>
-                  <img src="assets/images/history-external-link.svg" alt="" />
+                  <span class="icon icon-arrow" aria-hidden="true"></span>
                 </button>
               </section>
 
-              <div class="control-divider" aria-hidden="true"></div>
-
               <section class="permission-group" aria-labelledby="microphone-title">
-                <div class="permission-heading">
+                <div class="control-row-head">
                   <div class="permission-name">
-                    <picture>
-                      <source media="(max-width: 620px)" srcset="assets/images/control-mic-off-mobile.svg" />
-                      <img src="assets/images/control-mic-off-desktop.svg" alt="" />
-                    </picture>
+                    <span class="icon icon-mic-off" aria-hidden="true"></span>
                     <h3 id="microphone-title">Microphone</h3>
                   </div>
-                  <span class="permission-status" id="microphone-status">Checking</span>
+                  <span class="label permission-status" id="microphone-status">Checking</span>
                 </div>
                 <p class="control-copy" id="microphone-guidance">Microphone permission is separate from speech-recognition support.</p>
-                <div class="permission-capability-row">
+                <div class="control-row-head permission-capability-row">
                   <span>Speech recognition support</span>
-                  <span id="speech-recognition-status">Checking</span>
+                  <span class="label permission-status" id="speech-recognition-status">Checking</span>
                 </div>
-                <p class="control-copy" id="speech-recognition-guidance">Typing and Consult the void remain available regardless of voice support.</p>
+                <p class="control-copy" id="speech-recognition-guidance">Typing and Get a decision remain available regardless of voice support.</p>
                 <p class="recovery-steps" id="mic-recovery-steps" hidden>Browser address bar → Site settings → Microphone → Allow → Reload</p>
               </section>
             </div>
           </section>
 
           <section class="control-section output-section" aria-labelledby="output-section-title">
-            <h2 class="control-section-label" id="output-section-title">03 / Sound &amp; feeling</h2>
-            <div class="control-panel output-panel">
+            <h2 class="section-title" id="output-section-title">Sound &amp; feedback</h2>
+            <div class="card control-panel">
               <div class="setting-row">
                 <div class="setting-copy">
                   <label for="voice-playback">Voice playback</label>
@@ -174,10 +162,9 @@
                 </div>
                 <label class="setting-switch" aria-label="Voice playback">
                   <input id="voice-playback" type="checkbox" role="switch" aria-label="Voice playback" checked />
-                  <span class="switch-visual lever" aria-hidden="true"></span>
+                  <span class="switch-visual" aria-hidden="true"></span>
                 </label>
               </div>
-              <div class="control-divider" aria-hidden="true"></div>
               <div class="setting-row" id="haptic-setting-row">
                 <div class="setting-copy">
                   <label for="haptic-feedback">Haptic feedback</label>
@@ -185,21 +172,18 @@
                 </div>
                 <label class="setting-switch" aria-label="Haptic feedback">
                   <input id="haptic-feedback" type="checkbox" role="switch" aria-label="Haptic feedback" checked />
-                  <span class="switch-visual lever" aria-hidden="true"></span>
+                  <span class="switch-visual" aria-hidden="true"></span>
                 </label>
               </div>
             </div>
           </section>
 
           <section class="control-section memory-section" aria-labelledby="memory-section-title">
-            <h2 class="control-section-label" id="memory-section-title">04 / Memory</h2>
-            <div class="control-panel memory-panel">
-              <button class="clear-history" type="button">
+            <h2 class="section-title" id="memory-section-title">Saved history</h2>
+            <div class="card control-panel">
+              <button class="btn btn-block clear-history" type="button">
                 <span class="clear-history-action">
-                  <picture>
-                    <source media="(max-width: 620px)" srcset="assets/images/control-trash-mobile.svg" />
-                    <img src="assets/images/control-trash-desktop.svg" alt="" />
-                  </picture>
+                  <span class="icon icon-trash" aria-hidden="true"></span>
                   <span>Clear history…</span>
                 </span>
                 <span class="history-count">Loading...</span>
@@ -210,48 +194,46 @@
           </section>
 
           <section class="control-section account-section" aria-labelledby="account-section-title" hidden>
-            <h2 class="control-section-label" id="account-section-title">05 / Account</h2>
-            <div class="control-panel memory-panel account-panel">
+            <h2 class="section-title" id="account-section-title">Account</h2>
+            <div class="card control-panel">
               <p class="control-copy account-identity">Signed in as <span class="account-email"></span></p>
-              <button class="motion-enable account-sign-out" type="button">Sign out</button>
+              <button class="btn btn-block account-sign-out" type="button">Sign out</button>
               <p class="control-copy">Signing out hides your decisions on this device until you sign in again. They stay safe in your account.</p>
               <p class="memory-feedback account-feedback"></p>
             </div>
           </section>
 
           <section class="control-section install-section" aria-labelledby="install-section-title">
-            <h2 class="control-section-label" id="install-section-title">06 / Install</h2>
-            <div class="control-panel memory-panel install-panel">
+            <h2 class="section-title" id="install-section-title">Install</h2>
+            <div class="card control-panel">
               <p class="control-copy" id="install-status">Checking whether this browser can install the app.</p>
-              <button class="motion-enable install-app" type="button" aria-describedby="install-status" hidden>Install The Void</button>
+              <button class="btn btn-primary btn-block install-app" type="button" aria-describedby="install-status" hidden>
+                <span>Install The Void</span>
+                <span class="icon icon-download" aria-hidden="true"></span>
+              </button>
               <p class="memory-feedback install-feedback"></p>
             </div>
           </section>
         </div>
       </main>
 
-      <footer class="footer-meta control-footer">
-        <span>The Void / v.1.0 / cosmically unnecessary</span>
-        <span>Low stakes. Local orbit. Large sigh.</span>
-      </footer>
-
       <nav class="mobile-tabbar" aria-label="Main navigation">
-        <a href="index.html" class="mobile-tab">
-          <img src="assets/images/orbit.svg" alt="" class="mobile-tab-icon" />
-          <span>Ask</span>
-        </a>
-        <a href="history.html" class="mobile-tab">
-          <img src="assets/images/log.svg" alt="" class="mobile-tab-icon" />
-          <span>Log</span>
-        </a>
-        <a href="control.html" class="mobile-tab active" aria-current="page">
-          <img src="assets/images/controls.svg" alt="" class="mobile-tab-icon" />
-          <span>Controls</span>
-        </a>
-        <a href="about.html" class="mobile-tab">
-          <img src="assets/images/about.svg" alt="" class="mobile-tab-icon" />
-          <span>About</span>
-        </a>
+          <a href="index.html" class="mobile-tab">
+            <span class="icon icon-orbit" aria-hidden="true"></span>
+            <span>Ask</span>
+          </a>
+          <a href="history.html" class="mobile-tab">
+            <span class="icon icon-history" aria-hidden="true"></span>
+            <span>History</span>
+          </a>
+          <a href="control.html" class="mobile-tab" aria-current="page">
+            <span class="icon icon-settings" aria-hidden="true"></span>
+            <span>Settings</span>
+          </a>
+          <a href="about.html" class="mobile-tab">
+            <span class="icon icon-about" aria-hidden="true"></span>
+            <span>About</span>
+          </a>
       </nav>
     </div>
   </body>

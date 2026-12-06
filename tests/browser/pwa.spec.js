@@ -11,7 +11,7 @@ const offerInstall = (page, outcome) => page.evaluate((choice) => {
 
 const askQuestion = async (page) => {
   await page.locator('#question').fill('Should I order pizza?');
-  await page.getByRole('button', { name: 'Consult the void' }).click();
+  await page.getByRole('button', { name: 'Get a decision' }).click();
   await expect(page.locator('#save-confirmation')).toHaveText(/Saved/);
 };
 
@@ -33,7 +33,7 @@ test.describe('install prompt', () => {
     await page.keyboard.press('Enter');
     await expect(banner).toBeHidden();
     await expect(page.locator('main h1')).toBeFocused();
-    await expect(page.getByRole('status').filter({ hasText: 'You can install later from Controls' })).toHaveCount(1);
+    await expect(page.getByRole('status').filter({ hasText: 'You can install later from Settings' })).toHaveCount(1);
 
     await page.reload();
     await offerInstall(page, 'dismissed');

@@ -3,12 +3,11 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0b0e12" />
+    <meta name="theme-color" content="#1c1c1e" />
     <meta name="description" content="The Void decision history, saved offline and synced to your account." />
     <title>The Void | History Log</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/png" href="assets/icons/the-void-icon-192.png" />
-    <link rel="stylesheet" href="assets/css/materialize.min.css" />
     <link rel="stylesheet" href="assets/css/tokens.css" />
     <link rel="stylesheet" href="assets/css/controls.css" />
     <link rel="stylesheet" href="assets/css/history.css" />
@@ -20,27 +19,26 @@
   <body class="void-history">
     <div class="page-frame">
       <header class="topbar">
-        <div class="brand-lockup">
-          <img src="assets/images/the-void.png" alt="The Void" class="brand-logo" />
-          <span class="mobile-brand-mark" aria-hidden="true"></span>
-          <span class="mobile-brand-word" aria-hidden="true">the void.</span>
+        <div class="wordmark" role="img" aria-label="The Void">
+          <span class="wordmark-the" aria-hidden="true">The</span>
+          <span class="wordmark-word" aria-hidden="true">V<img class="wordmark-eye" src="assets/images/brand/void-eye-dark.svg" alt="" />ID</span>
         </div>
 
         <nav class="top-nav" aria-label="Main navigation">
           <a href="index.html" class="nav-pill">
-            <img src="assets/images/ask.svg" alt="" class="nav-icon-svg" />
+            <span class="icon icon-ask" aria-hidden="true"></span>
             <span>Ask</span>
           </a>
-          <a href="history.html" class="active nav-pill" aria-current="page">
-            <img src="assets/images/log.svg" alt="" class="nav-icon-svg" />
-            <span>Log</span>
+          <a href="history.html" class="nav-pill" aria-current="page">
+            <span class="icon icon-history" aria-hidden="true"></span>
+            <span>History</span>
           </a>
           <a href="control.html" class="nav-pill">
-            <img src="assets/images/controls.svg" alt="" class="nav-icon-svg" />
-            <span>Controls</span>
+            <span class="icon icon-settings" aria-hidden="true"></span>
+            <span>Settings</span>
           </a>
           <a href="about.html" class="nav-pill">
-            <img src="assets/images/about.svg" alt="" class="nav-icon-svg" />
+            <span class="icon icon-about" aria-hidden="true"></span>
             <span>About</span>
           </a>
         </nav>
@@ -64,19 +62,19 @@
         </div>
       </header>
 
-      <main class="history-main">
-        <section class="history-intro" aria-labelledby="history-title">
-          <p class="history-eyebrow">History log</p>
-          <h1 id="history-title">A record of indecision.</h1>
-          <p class="history-subtitle">You asked. I answered. We both moved on. Mostly.</p>
+      <main class="main-content history-main">
+        <section class="page-intro" aria-labelledby="history-title">
+          <p class="eyebrow">Your history</p>
+          <h1 class="page-title" id="history-title">Past decisions</h1>
+          <p>You asked. I answered. We both moved on. Mostly.</p>
         </section>
 
         <div class="history-layout">
           <section class="history-log" aria-label="Decision history">
-            <div class="log-summary">
+            <div class="log-summary label">
               <span class="log-count">Loading history...</span>
               <span class="storage-status">
-                <img src="assets/images/history-storage.svg" alt="" />
+                <span class="icon icon-device" aria-hidden="true"></span>
                 <span class="storage-status-text"></span>
               </span>
             </div>
@@ -85,77 +83,73 @@
 
             <div class="history-days" id="saved-history-days"></div>
 
-            <p class="end-of-log">End of log. A mercifully short read.</p>
+            <p class="end-of-log">You're all caught up.</p>
           </section>
 
           <aside class="history-detail" aria-label="Selected decision" aria-live="polite">
-            <section class="verdict-panel">
-              <p class="verdict-label"><span id="selected-status">Latest</span> / <span id="selected-category">Food</span> / <span id="selected-sequence">001</span></p>
+            <section class="card card-void verdict-panel">
+              <p class="label"><span id="selected-status">Latest</span> / <span id="selected-category">Food</span> / <span id="selected-sequence">001</span></p>
               <p class="verdict-answer" id="selected-answer">Order the pizza.</p>
               <p class="verdict-commentary" id="selected-commentary">The heat death of the universe can wait. Apparently, dinner cannot.</p>
-              <div class="verdict-divider" aria-hidden="true"></div>
-              <button class="read-aloud" type="button" aria-pressed="false">
-                <img src="assets/images/history-read-aloud.svg" alt="" />
-                <span class="read-aloud-label">Read aloud</span>
-                <span class="read-duration">~ 6 sec</span>
-              </button>
-              <p class="history-voice-feedback"></p>
-              <div class="history-crud-actions">
-                <button id="edit-history" type="button">Edit decision</button>
-                <button id="delete-history" type="button">Delete decision</button>
+              <div class="history-playback">
+                <button class="btn read-aloud" type="button" aria-pressed="false">
+                  <span class="icon icon-volume" aria-hidden="true"></span>
+                  <span class="read-aloud-label">Read aloud</span>
+                  <span class="read-duration">~ 6 sec</span>
+                </button>
+                <p class="history-voice-feedback"></p>
               </div>
-              <form id="history-editor" novalidate hidden>
-                <label for="edit-question">Question <span class="history-required">(required)</span></label>
+              <div class="history-crud-actions">
+                <button class="btn" id="edit-history" type="button">Edit decision</button>
+                <button class="btn" id="delete-history" type="button">Delete decision</button>
+              </div>
+              <form id="history-editor" class="history-editor" novalidate hidden>
+                <label class="label" for="edit-question">Question <span class="history-required">(required)</span></label>
                 <textarea id="edit-question" name="question" required aria-required="true" maxlength="10000"></textarea>
                 <p class="history-field-error" id="edit-question-error" hidden></p>
-                <label for="edit-answer">Answer <span class="history-required">(required)</span></label>
+                <label class="label" for="edit-answer">Answer <span class="history-required">(required)</span></label>
                 <textarea id="edit-answer" name="answer" required aria-required="true" maxlength="10000"></textarea>
                 <p class="history-field-error" id="edit-answer-error" hidden></p>
-                <label for="edit-commentary">Commentary</label>
+                <label class="label" for="edit-commentary">Commentary</label>
                 <textarea id="edit-commentary" name="commentary" maxlength="10000"></textarea>
                 <div class="history-crud-actions">
-                  <button type="submit">Save changes</button>
-                  <button id="cancel-history-edit" type="button">Cancel</button>
+                  <button class="btn btn-primary" type="submit">Save changes</button>
+                  <button class="btn" id="cancel-history-edit" type="button">Cancel</button>
                 </div>
               </form>
-              <p id="history-edit-feedback"></p>
+              <p class="history-edit-feedback" id="history-edit-feedback"></p>
             </section>
 
-            <section class="memory-note">
-              <h2>A note on memory</h2>
-              <p>Your history is saved on this device and synced privately to your account when you're online. Edit or delete a decision here, or clear history in Controls. Signing out hides it on this device until you sign in again.</p>
+            <section class="memory-note" aria-labelledby="memory-title">
+              <h2 class="section-title" id="memory-title">Saved on this device</h2>
+              <p>Your history is saved on this device and synced privately to your account when you're online. Edit or delete a decision here, or clear history in Settings. Signing out hides it on this device until you sign in again.</p>
             </section>
 
-            <a class="ask-again" href="index.html">
+            <a class="btn btn-primary btn-block ask-again" href="index.html">
               <span>Ask another question</span>
-              <img src="assets/images/history-external-link.svg" alt="" />
+              <span class="icon icon-arrow" aria-hidden="true"></span>
             </a>
           </aside>
         </div>
       </main>
 
-      <footer class="footer-meta history-footer">
-        <span>The Void / v.1.0 / cosmically unnecessary</span>
-        <span>Low stakes. Local orbit. Large sigh.</span>
-      </footer>
-
       <nav class="mobile-tabbar" aria-label="Main navigation">
-        <a href="index.html" class="mobile-tab">
-          <img src="assets/images/orbit.svg" alt="" class="mobile-tab-icon" />
-          <span>Ask</span>
-        </a>
-        <a href="history.html" class="mobile-tab active" aria-current="page">
-          <img src="assets/images/log.svg" alt="" class="mobile-tab-icon" />
-          <span>Log</span>
-        </a>
-        <a href="control.html" class="mobile-tab">
-          <img src="assets/images/controls.svg" alt="" class="mobile-tab-icon" />
-          <span>Controls</span>
-        </a>
-        <a href="about.html" class="mobile-tab">
-          <img src="assets/images/about.svg" alt="" class="mobile-tab-icon" />
-          <span>About</span>
-        </a>
+          <a href="index.html" class="mobile-tab">
+            <span class="icon icon-orbit" aria-hidden="true"></span>
+            <span>Ask</span>
+          </a>
+          <a href="history.html" class="mobile-tab" aria-current="page">
+            <span class="icon icon-history" aria-hidden="true"></span>
+            <span>History</span>
+          </a>
+          <a href="control.html" class="mobile-tab">
+            <span class="icon icon-settings" aria-hidden="true"></span>
+            <span>Settings</span>
+          </a>
+          <a href="about.html" class="mobile-tab">
+            <span class="icon icon-about" aria-hidden="true"></span>
+            <span>About</span>
+          </a>
       </nav>
     </div>
   </body>

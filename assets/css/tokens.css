@@ -1,26 +1,44 @@
-/* Design tokens. Every component color must reference a token defined here.
-   Only a dark theme exists today; add a matching [data-theme="light"] block when a light theme is introduced. */
+/* Design tokens from .docs/Tokens. Every component colour must reference a token defined here.
+   The app ships the dark theme only; the light values live in .docs/Tokens/colors.light.json. */
 :root,
 [data-theme="dark"] {
-  --bg: #0b0e12;
-  --panel: #14191e;
-  --panel-soft: #1a2127;
-  --line: #30383d;
-  --text: #edede3;
-  --muted: #9ba4a8;
-  --accent: #d6ed8b;
-  --accent-surface: #232d20;
-  --accent-border: #46563a;
-  --on-accent: #11160c;
-  --warning: #e2b499;
-  --warning-border: #b98c67;
-  --subtle: #737f85;
-  --void-deep-1: #05090c;
-  --void-deep-2: #070a10;
-  --void-deep-3: #080b10;
-  --glow-strong: rgba(255, 255, 255, 0.82);
-  --glow-soft: rgba(255, 255, 255, 0.28);
-  --glow-ring: rgba(255, 255, 255, 0.18);
-  --hover-tint: rgba(255, 255, 255, 0.025);
-  --backdrop: rgba(0, 0, 0, 0.72);
+  color-scheme: dark;
+
+  --bg: #1c1c1e;
+  --surface: #2a2a2d;
+  --void: #0f0f10;
+  --on-void: #f2f0ea;
+  --ink: #f2f0ea;
+  --ink-muted: #b8b6b0;
+  --line: #f2f0ea;
+  --action: #c6ff00;
+  --on-action: #141414;
+  --accent: #c8a2ff;
+  --accent-ink: #c8a2ff;
+  --danger: #ff7a6b;
+  --focus: #c6ff00;
+  --backdrop: rgba(15, 15, 16, 0.8);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  --radius-0: 0;
+  --radius-sm: 4px;
+  --radius-full: 999px;
+
+  --border-thin: 2px;
+  --border-thick: 4px;
+
+  --shadow-sm: 4px 4px 0 var(--accent);
+  --shadow-md: 6px 6px 0 var(--accent);
+  --shadow-lg: 12px 12px 0 var(--accent);
+  --press-offset: 6px;
+
+  --font-display: "Archivo Black", "Arial Black", sans-serif;
+  --font-body: "Space Grotesk", system-ui, sans-serif;
 }

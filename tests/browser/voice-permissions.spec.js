@@ -49,7 +49,7 @@ test.describe('voice playback', () => {
   test('reads the answer aloud after Consult, in the chosen voice from the first reading', async ({ page }) => {
     await page.goto('/index.html');
     await page.locator('#question').fill('Should I order pizza?');
-    await page.getByRole('button', { name: 'Consult the void' }).click();
+    await page.getByRole('button', { name: 'Get a decision' }).click();
 
     await expect(page.locator('.verdict-read-label')).toHaveText('Stop reading');
     await expect(page.locator('.verdict-read-aloud')).toHaveAttribute('aria-pressed', 'true');
@@ -69,7 +69,7 @@ test.describe('voice playback', () => {
     await page.addInitScript(() => localStorage.setItem('void-control-settings', JSON.stringify({ voicePlayback: false })));
     await page.goto('/index.html');
     await page.locator('#question').fill('Should I order pizza?');
-    await page.getByRole('button', { name: 'Consult the void' }).click();
+    await page.getByRole('button', { name: 'Get a decision' }).click();
     await expect(page.locator('#verdict-answer')).toBeVisible();
     expect(await page.evaluate(() => window.__spoken.length)).toBe(0);
   });
@@ -80,7 +80,7 @@ test.describe('voice playback', () => {
     test('keeps the slower rate tuned for iOS', async ({ page }) => {
       await page.goto('/index.html');
       await page.locator('#question').fill('Should I order pizza?');
-      await page.getByRole('button', { name: 'Consult the void' }).click();
+      await page.getByRole('button', { name: 'Get a decision' }).click();
       await expect(page.locator('.verdict-read-label')).toHaveText('Stop reading');
       const [reading] = await spokenReadings(page);
       expect(reading.rate).toBe(0.35);
@@ -94,7 +94,7 @@ test('answers vary and never repeat the previous answer', async ({ page }) => {
   const answers = [];
   for (let round = 0; round < 4; round += 1) {
     await page.locator('#question').fill('Should I order pizza?');
-    await page.getByRole('button', { name: 'Consult the void' }).click();
+    await page.getByRole('button', { name: 'Get a decision' }).click();
     await expect(page.locator('.void-home')).toHaveClass(/is-revealed/);
     answers.push(await page.locator('#verdict-answer').textContent());
     await page.getByRole('button', { name: 'Ask another question' }).click();
@@ -146,7 +146,7 @@ test.describe('permission prompts on Ask', () => {
 
       await expect(page.locator('.shake-note')).toContainText('Motion enabled. Shake your phone to decide.');
       await expect(enable).toBeHidden();
-      await expect(page.getByRole('button', { name: 'Consult the void' })).toBeFocused();
+      await expect(page.getByRole('button', { name: 'Get a decision' })).toBeFocused();
 
       await page.locator('#question').fill('Should I order pizza?');
       await page.evaluate(() => {
@@ -167,7 +167,7 @@ test.describe('permission prompts on Ask', () => {
       await page.getByRole('button', { name: 'Enable motion' }).click();
       await expect(page.locator('.shake-note')).toContainText('Shake is blocked. Allow motion in site settings.');
       await expect(page.getByRole('button', { name: 'Enable motion' })).toBeHidden();
-      await expect(page.getByRole('button', { name: 'Consult the void' })).toBeFocused();
+      await expect(page.getByRole('button', { name: 'Get a decision' })).toBeFocused();
     });
   });
 

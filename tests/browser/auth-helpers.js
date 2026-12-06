@@ -28,7 +28,8 @@ const fillCredentials = async (page, email, password) => {
 // Creates a fresh emulator account; the sign-in page then opens Ask.
 export const signUp = async (page, email = newEmail(), password = PASSWORD) => {
   await fillCredentials(page, email, password);
-  await page.getByRole('button', { name: 'Create account' }).click();
+  await page.getByRole('button', { name: 'Create an account' }).click();
+  await page.getByRole('button', { name: 'Create account', exact: true }).click();
   await expect(page).toHaveURL(/\/index\.html$/);
   return { email, password };
 };

@@ -13,7 +13,7 @@ test('online CRUD, offline CRUD and reconnect preserve IDs and do not duplicate 
   const id = await page.evaluate(() => window.VoidHistory.list().find((entry) => entry.question === 'Browser online decision?').id);
 
   await page.goto('/history.html');
-  await expect(page.locator('.log-count')).toContainText('01');
+  await expect(page.locator('.log-count')).toHaveText('1 saved decision');
   await page.locator(`[data-id="${id}"]`).click();
   await page.locator('#edit-history').click();
   await page.locator('#edit-answer').fill('Online edited answer.');
@@ -38,7 +38,7 @@ test('online CRUD, offline CRUD and reconnect preserve IDs and do not duplicate 
   await expect(page.locator('#save-confirmation')).toHaveText(/Saved (on this device|and synced)/);
   const offlineId = await page.evaluate(() => window.VoidHistory.list().find((entry) => entry.question === 'Browser offline decision?').id);
   await page.goto('/history.html');
-  await expect(page.locator('.log-count')).toContainText('02');
+  await expect(page.locator('.log-count')).toHaveText('2 saved decisions');
   await page.locator(`[data-id="${id}"]`).click();
   await page.locator('#delete-history').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete decision' }).click();

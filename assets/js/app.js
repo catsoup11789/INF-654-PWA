@@ -1,5 +1,5 @@
 (async () => {
-const OFFLINE_CACHE_NAME = 'the-void-cache-v18';
+const OFFLINE_CACHE_NAME = 'the-void-cache-v19';
 const OFFLINE_READINESS_MARKER = '__void_offline_readiness__';
 const statusPills = [...document.querySelectorAll('[data-app-status]')];
 
@@ -376,7 +376,7 @@ if (document.querySelector('.void-home')) {
   const dismissInstall = () => {
     writeFlag(INSTALL_DISMISSED_KEY);
     installNotice.hide();
-    VoidFeedback.announce('Install dismissed. You can install later from Controls.');
+    VoidFeedback.announce('Install dismissed. You can install later from Settings.');
   };
   const updateInstallNotice = () => {
     const mode = installMode();
@@ -469,6 +469,47 @@ const storageButtons = [...document.querySelectorAll('.consult-btn, .clear-histo
 storageButtons.forEach((button) => { button.disabled = true; });
 // Credentials must never be submitted natively (GET would put them in the URL).
 document.querySelector('#auth-form')?.addEventListener('submit', (event) => event.preventDefault());
+
+// Sign-in mode and password reveal work before storage finishes loading.
+const authMain = document.querySelector('.void-auth .auth-main');
+if (authMain) {
+  const passwordInput = authMain.querySelector('#auth-password');
+  const passwordHint = authMain.querySelector('#auth-password-hint');
+  const revealButton = authMain.querySelector('#auth-reveal');
+  const setAuthMode = (mode, { moveFocus = false } = {}) => {
+    const creating = mode === 'create';
+    authMain.dataset.authMode = creating ? 'create' : 'signin';
+    for (const element of authMain.querySelectorAll('[data-auth-show]')) {
+      element.hidden = element.dataset.authShow !== authMain.dataset.authMode;
+    }
+    passwordInput.autocomplete = creating ? 'new-password' : 'current-password';
+    passwordInput.placeholder = creating ? 'Create a password' : 'Enter your password';
+    passwordInput.dataset.describedby = creating ? passwordHint.id : '';
+    if (creating) passwordInput.setAttribute('aria-describedby', passwordHint.id);
+    else passwordInput.removeAttribute('aria-describedby');
+    document.title = `The Void | ${creating ? 'Create account' : 'Sign in'}`;
+    if (moveFocus) {
+      const url = new URL(window.location.href);
+      if (creating) url.searchParams.set('mode', 'create');
+      else url.searchParams.delete('mode');
+      url.searchParams.delete('signed-out');
+      window.history.replaceState(null, '', url);
+      authMain.querySelector('#auth-title').focus();
+    }
+  };
+  for (const button of authMain.querySelectorAll('[data-auth-switch]')) {
+    button.addEventListener('click', () => setAuthMode(button.dataset.authSwitch, { moveFocus: true }));
+  }
+  setAuthMode(new URLSearchParams(window.location.search).get('mode'));
+
+  revealButton.addEventListener('click', () => {
+    const showing = passwordInput.type === 'password';
+    passwordInput.type = showing ? 'text' : 'password';
+    revealButton.setAttribute('aria-pressed', String(showing));
+    revealButton.textContent = showing ? 'Hide' : 'Show';
+    revealButton.setAttribute('aria-label', showing ? 'Hide password' : 'Show password');
+  });
+}
 await window.VoidHistory.ready;
 
 // Private pages are only shown to a signed-in user; anyone else is sent to sign in.
@@ -774,10 +815,9 @@ const renderHistory = () => {
     answer.textContent = savedEntry.answer;
     copy.append(question, answer);
 
-    const arrow = document.createElement('img');
-    arrow.className = 'entry-arrow';
-    arrow.src = 'assets/images/history-external-link.svg';
-    arrow.alt = '';
+    const arrow = document.createElement('span');
+    arrow.className = 'entry-arrow icon icon-arrow';
+    arrow.setAttribute('aria-hidden', 'true');
     entry.append(metadata, copy, arrow);
     dayList.append(entry);
   });
@@ -785,7 +825,7 @@ const renderHistory = () => {
   historyPage.classList.toggle('has-saved-entries', savedEntries.length > 0);
   historyPage.querySelector('.log-count').textContent = historyStorageUnavailable
     ? 'History unavailable'
-    : `${String(savedHistoryCount).padStart(2, '0')} dilemmas resolved`;
+    : `${savedHistoryCount} saved ${savedHistoryCount === 1 ? 'decision' : 'decisions'}`;
   updateStorageStatus();
   historyPage.querySelector('.history-detail').hidden = historyStorageUnavailable || savedEntries.length === 0;
   if (!historyStorageUnavailable && savedEntries.length === 0) {
@@ -793,9 +833,9 @@ const renderHistory = () => {
     askLink.className = 'history-empty-action';
     askLink.href = 'index.html';
     askLink.textContent = 'Ask your first question';
-    endOfLog.replaceChildren('No saved decisions yet. A mercifully short read. ', askLink);
+    endOfLog.replaceChildren('No saved decisions yet. ', askLink);
   } else {
-    endOfLog.textContent = 'End of log. A mercifully short read.';
+    endOfLog.textContent = 'You\'re all caught up.';
   }
 
   const entries = [...historyPage.querySelectorAll('.history-entry')];
@@ -1026,7 +1066,6 @@ if (homePage) {
   const dictationFeedback = homePage.querySelector('#dictation-feedback');
   const dictationButton = homePage.querySelector('.mic-btn');
   const dictationLabel = homePage.querySelector('.dictate-label');
-  const connectionCopy = homePage.querySelector('[data-connection-copy]');
   const saveConfirmation = homePage.querySelector('#save-confirmation');
   const saveConfirmationText = saveConfirmation.querySelector('span');
   const answerTimestamp = homePage.querySelector('[data-answer-timestamp]');
@@ -1230,15 +1269,7 @@ if (homePage) {
     return true;
   };
 
-  const updateConnectionCopy = (state) => {
-    connectionCopy.textContent = state === 'Offline'
-      ? 'No connection. Still burdened with your questions.'
-      : 'Connected. Unfortunately still available.';
-  };
-
-  updateConnectionCopy(connectionState);
   window.addEventListener('voidconnectionchange', (event) => {
-    updateConnectionCopy(event.detail.state);
     if (event.detail.state === 'Offline' && activeRecognition) {
       activeRecognition.abort();
       VoidFeedback.show(dictationFeedback, 'Voice input unavailable offline. Type your question instead.', { type: 'error' });
@@ -1506,7 +1537,7 @@ if (homePage) {
     unverified: ['Motion enabled. Shake your phone to decide.', 'success'],
     denied: ['Shake is blocked. Allow motion in site settings.', 'error'],
     'needs-settings': ['Allow motion for this site in browser settings, then try again.', 'info'],
-    error: ['Motion could not be enabled. Consult the void still works.', 'error'],
+    error: ['Motion could not be enabled. Get a decision still works.', 'error'],
   };
   const updateShakeNote = async (result) => {
     if (!supportsMotion()) {
@@ -1688,7 +1719,7 @@ if (controlPage) {
     let recognitionLabel;
     if (!Recognition) {
       recognitionLabel = 'Unsupported';
-      recognitionGuidance.textContent = 'This browser does not support speech recognition. Typing and Consult the void still work.';
+      recognitionGuidance.textContent = 'This browser does not support speech recognition. Typing and Get a decision still work.';
     } else if (isOffline) {
       const supportsLocalRecognition = Recognition.prototype
         && 'processLocally' in Recognition.prototype
@@ -1716,7 +1747,7 @@ if (controlPage) {
 
     const touchMotionDevice = navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches;
     if (!('DeviceMotionEvent' in window) || !touchMotionDevice) {
-      setMotionStatus('Unsupported', 'This browser/device does not expose motion sensing. Consult the void still works.');
+      setMotionStatus('Unsupported', 'This browser/device does not expose motion sensing. Get a decision still works.');
     } else if (motionPermission.state === 'denied') {
       try {
         localStorage.removeItem('void-motion-enabled');
@@ -1836,17 +1867,17 @@ if (controlPage) {
     unverified: ['Status unavailable', 'Motion preference is on, but this browser cannot verify permission. Shaking works if sensor events are delivered.',
       'Motion preference saved. The browser could not verify sensor permission.', 'info'],
     denied: ['Denied', 'Motion permission is denied. Allow it in browser settings; internet access is not required.',
-      'Motion permission denied. Consult the void still works.', 'error'],
+      'Motion permission denied. Get a decision still works.', 'error'],
     'needs-settings': ['Not enabled', 'Grant motion permission in this site’s browser settings. Internet access is not required.',
       'Motion permission needs approval in this site’s browser settings.', 'info'],
-    error: ['Status unavailable', 'Motion permission could not be verified. Consult the void still works.',
-      'Motion access could not be verified. Consult the void still works.', 'error'],
+    error: ['Status unavailable', 'Motion permission could not be verified. Get a decision still works.',
+      'Motion access could not be verified. Get a decision still works.', 'error'],
   };
 
   motionButton.addEventListener('click', async () => {
     const result = await requestMotionAccess();
     if (result === 'unsupported') {
-      setMotionStatus('Unsupported', 'This device/browser does not support motion sensing. Consult the void still works.');
+      setMotionStatus('Unsupported', 'This device/browser does not support motion sensing. Get a decision still works.');
       return;
     }
     const [label, guidance, message, type] = MOTION_RESULTS[result];
@@ -2039,7 +2070,7 @@ if (offlinePage) {
   const pageTitle = (path) => ({
     './index.html': 'Home',
     './history.html': 'History',
-    './control.html': 'Controls',
+    './control.html': 'Settings',
     './about.html': 'About',
   }[path] || 'saved page');
 
@@ -2073,7 +2104,7 @@ if (offlinePage) {
     const cachedDestinations = [
       ['./index.html', 'Home'],
       ['./history.html', 'History'],
-      ['./control.html', 'Controls'],
+      ['./control.html', 'Settings'],
       ['./about.html', 'About'],
     ];
 
@@ -2269,8 +2300,15 @@ if (authPage) {
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    void submit(event.submitter?.value === 'create' ? 'create' : 'signin');
+    void submit(authPage.querySelector('.auth-main').dataset.authMode);
   });
+
+  for (const button of authPage.querySelectorAll('[data-auth-switch]')) {
+    button.addEventListener('click', () => {
+      clearAuthErrors();
+      if (authRequired) VoidFeedback.clear(authFeedback);
+    });
+  }
 
   const signInWithGoogle = async () => {
     clearAuthErrors();
