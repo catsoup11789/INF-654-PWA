@@ -10,7 +10,7 @@ test('each record shows whether it is waiting, synced or rejected, and rejected 
   await page.locator('.consult-btn').click();
   await expect(page.locator('#save-confirmation')).toContainText('Saved and synced to your account');
 
-  await page.goto('/history.html');
+  await page.goto('/history');
   const entry = page.locator('.history-entry').first();
   await expect(page.locator('.day-label').first()).toHaveText(/^Today \/ /);
   await expect(entry.locator('.entry-sync')).toHaveText('Synced');
@@ -47,7 +47,7 @@ test('each record shows whether it is waiting, synced or rejected, and rejected 
   await page.getByRole('button', { name: 'Retry sync' }).click();
   await expect(entry.locator('.entry-sync')).toHaveText('Synced');
   await expect(page.locator('.sync-notice')).toBeHidden();
-  await page.goto('/control.html');
+  await page.goto('/control');
   await expect(page.locator('.sync-notice')).toContainText('All changes synced');
   await expect(page.getByRole('button', { name: 'Retry sync' })).toBeHidden();
   const answers = await page.evaluate(() => window.VoidHistory.list().map((record) => record.answer));
@@ -56,7 +56,7 @@ test('each record shows whether it is waiting, synced or rejected, and rejected 
 
 test('a background re-render keeps focus on the same decision', async ({ page }) => {
   await useLocalMode(page);
-  await page.goto('/history.html');
+  await page.goto('/history');
   await expect(page.locator('.history-entry')).toHaveCount(5);
   const second = page.locator('.history-entry').nth(1);
   const id = await second.getAttribute('data-id');

@@ -20,7 +20,7 @@ export const useLocalMode = (page) => page.addInitScript(() => {
 });
 
 const fillCredentials = async (page, email, password) => {
-  await page.goto(`${BASE_URL}/signin.html?firebase-emulator=1`);
+  await page.goto(`${BASE_URL}/signin?firebase-emulator=1`);
   await page.getByLabel('Email (required)').fill(email);
   await page.getByLabel('Password (required)').fill(password);
 };
@@ -30,18 +30,18 @@ export const signUp = async (page, email = newEmail(), password = PASSWORD) => {
   await fillCredentials(page, email, password);
   await page.getByRole('button', { name: 'Create an account' }).click();
   await page.getByRole('button', { name: 'Create account', exact: true }).click();
-  await expect(page).toHaveURL(/\/index\.html$/);
+  await expect(page).toHaveURL(/\/$/);
   return { email, password };
 };
 
 export const signIn = async (page, { email, password = PASSWORD }) => {
   await fillCredentials(page, email, password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page).toHaveURL(/\/index\.html$/);
+  await expect(page).toHaveURL(/\/$/);
 };
 
 export const signOut = async (page) => {
-  await page.goto(`${BASE_URL}/control.html`);
+  await page.goto(`${BASE_URL}/control`);
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page).toHaveURL(/\/signin\.html\?signed-out=1$/);
+  await expect(page).toHaveURL(/\/signin\?signed-out=1$/);
 };

@@ -1,5 +1,5 @@
 (async () => {
-const OFFLINE_CACHE_NAME = 'the-void-cache-v24';
+const OFFLINE_CACHE_NAME = 'the-void-cache-v25';
 const OFFLINE_READINESS_MARKER = '__void_offline_readiness__';
 const statusPills = [...document.querySelectorAll('[data-app-status]')];
 
@@ -519,8 +519,8 @@ const authRequired = window.VoidHistory.authRequired;
 const renderedUid = window.VoidHistory.user?.uid ?? null;
 const leaveForSignIn = (signedOut) => {
   document.documentElement.dataset.auth = 'signed-out';
-  const next = window.location.pathname.split('/').pop() || 'index.html';
-  window.location.replace(signedOut ? 'signin.html?signed-out=1' : `signin.html?next=${encodeURIComponent(next)}`);
+  const next = window.location.pathname.split('/').pop().replace(/\.html$/, '') || 'index';
+  window.location.replace(signedOut ? 'signin?signed-out=1' : `signin?next=${encodeURIComponent(next)}`);
 };
 const handleOwnerChange = (uid) => {
   if (!authRequired || !protectedPage || uid === renderedUid) return;
@@ -831,7 +831,7 @@ const renderHistory = () => {
   if (!historyStorageUnavailable && savedEntries.length === 0) {
     const askLink = document.createElement('a');
     askLink.className = 'history-empty-action';
-    askLink.href = 'index.html';
+    askLink.href = './';
     askLink.textContent = 'Ask your first question';
     endOfLog.replaceChildren('No saved decisions yet. ', askLink);
   } else {
@@ -2196,7 +2196,7 @@ if (offlinePage) {
   const backLabel = offlinePage.querySelector('#offline-back-label');
   const onlineMessage = offlinePage.querySelector('#offline-online-message');
   const currentUrl = new URL(window.location.href);
-  const offlineDocumentPath = new URL('./offline.html', currentUrl).pathname;
+  const offlineDocumentPath = new URL('./offline', currentUrl).pathname;
   let backAction = null;
 
   retryButton.addEventListener('click', () => {
@@ -2204,10 +2204,10 @@ if (offlinePage) {
   });
 
   const pageTitle = (path) => ({
-    './index.html': 'Home',
-    './history.html': 'History',
-    './control.html': 'Settings',
-    './about.html': 'About',
+    './': 'Home',
+    './history': 'History',
+    './control': 'Settings',
+    './about': 'About',
   }[path] || 'saved page');
 
   const hasCachedPage = async (url) => {
@@ -2238,10 +2238,10 @@ if (offlinePage) {
     }
 
     const cachedDestinations = [
-      ['./index.html', 'Home'],
-      ['./history.html', 'History'],
-      ['./control.html', 'Settings'],
-      ['./about.html', 'About'],
+      ['./', 'Home'],
+      ['./history', 'History'],
+      ['./control', 'Settings'],
+      ['./about', 'About'],
     ];
 
     for (const [path, title] of cachedDestinations) {
@@ -2291,8 +2291,8 @@ if (offlinePage) {
 
 if (authPage) {
   const params = new URLSearchParams(window.location.search);
-  const privatePages = ['index.html', 'history.html', 'control.html'];
-  const nextPage = privatePages.includes(params.get('next')) ? params.get('next') : 'index.html';
+  const privatePages = ['history', 'control'];
+  const nextPage = privatePages.includes(params.get('next')) ? params.get('next') : './';
   const form = authPage.querySelector('#auth-form');
   const emailInput = authPage.querySelector('#auth-email');
   const passwordInput = authPage.querySelector('#auth-password');
@@ -2477,7 +2477,7 @@ if (authPage) {
   if (!authRequired) {
     VoidFeedback.show(authFeedback, 'Accounts aren\'t set up on this copy of the app. Your decisions are saved on this device only.', {
       type: 'info',
-      action: { label: 'Go to Ask', onClick: () => window.location.assign('index.html') },
+      action: { label: 'Go to Ask', onClick: () => window.location.assign('./') },
     });
   } else if (window.VoidHistory.user) {
     proceed();

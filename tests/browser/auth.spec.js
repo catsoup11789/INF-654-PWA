@@ -4,15 +4,15 @@ import {
 } from './auth-helpers.js';
 
 const askAndSave = async (page, question) => {
-  await page.goto(`${BASE_URL}/index.html`);
+  await page.goto(`${BASE_URL}/`);
   await page.locator('#question').fill(question);
   await page.locator('.consult-btn').click();
   await expect(page.locator('#save-confirmation')).toHaveText(/Saved (on this device|and synced)/);
 };
 
 test('signed-out visitors are sent to sign in, and the form explains what to fix', async ({ page }) => {
-  await page.goto('/history.html?firebase-emulator=1');
-  await expect(page).toHaveURL(/\/signin\.html\?next=history\.html$/);
+  await page.goto('/history?firebase-emulator=1');
+  await expect(page).toHaveURL(/\/signin\?next=history$/);
   await expect(page.getByRole('heading', { name: 'Sign in.' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -30,9 +30,9 @@ test('signed-out visitors are sent to sign in, and the form explains what to fix
   await expect(page.locator('#auth-feedback').getByRole('button', { name: 'Try again' })).toBeVisible();
 
   const { email: address } = await signUp(page);
-  await page.goto('/signin.html?next=history.html');
-  await expect(page).toHaveURL(/\/history\.html$/);
-  await page.goto('/control.html');
+  await page.goto('/signin?next=history');
+  await expect(page).toHaveURL(/\/history$/);
+  await page.goto('/control');
   await expect(page.locator('.account-email')).toHaveText(address);
 });
 
@@ -52,12 +52,12 @@ test('accounts never see each other\'s records, sign-out clears the screen and a
   await signOut(page);
   await expect(page.locator('#auth-feedback')).toContainText('You\'re signed out');
   await page.goBack();
-  await expect(page).toHaveURL(/\/signin\.html/);
+  await expect(page).toHaveURL(/\/signin/);
   expect(await page.locator('body').textContent()).not.toContain('Private to A?');
 
   await signUp(page);
   const uidB = await page.evaluate(async () => { await window.VoidHistory.ready; return window.VoidHistory.user.uid; });
-  await page.goto('/history.html');
+  await page.goto('/history');
   await expect(page.locator('.log-count')).toHaveText('0 saved decisions');
   await expect(page.locator('body')).not.toContainText('Private to A?');
   const databases = await page.evaluate(async () => (await indexedDB.databases()).map((db) => db.name));
@@ -67,7 +67,7 @@ test('accounts never see each other\'s records, sign-out clears the screen and a
   // B's offline, unsynced change stays B's: A never sees it, and B is warned before signing out.
   await context.setOffline(true);
   await askAndSave(page, 'Pending for B?');
-  await page.goto('/control.html');
+  await page.goto('/control');
   await page.getByRole('button', { name: 'Sign out' }).click();
   const dialog = page.getByRole('dialog', { name: 'Sign out before syncing?' });
   await expect(dialog).toContainText('1 change hasn\'t synced');
@@ -75,14 +75,14 @@ test('accounts never see each other\'s records, sign-out clears the screen and a
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeFocused();
   await page.getByRole('button', { name: 'Sign out' }).click();
   await dialog.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page).toHaveURL(/\/signin\.html\?signed-out=1$/);
+  await expect(page).toHaveURL(/\/signin\?signed-out=1$/);
   await expect(page.locator('#auth-offline-note')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeDisabled();
   await context.setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
 
   await signIn(page, userA);
-  await page.goto('/history.html');
+  await page.goto('/history');
   await expect(page.locator('.history-entry')).toHaveCount(1);
   await expect(page.locator('.history-entry')).toContainText('Private to A?');
   await expect(page.locator('body')).not.toContainText('Pending for B?');
@@ -91,7 +91,7 @@ test('accounts never see each other\'s records, sign-out clears the screen and a
   try {
     const second = await otherDevice.newPage();
     await signIn(second, userA);
-    await second.goto(`${BASE_URL}/history.html`);
+    await second.goto(`${BASE_URL}/history`);
     await expect(second.locator('.history-entry')).toHaveCount(1);
     await expect(second.locator('.history-entry')).toContainText('Private to A?');
   } finally {
@@ -103,7 +103,7 @@ test('accounts never see each other\'s records, sign-out clears the screen and a
 test('an email account can connect Google in Settings and keep its password', async ({ page }) => {
   const errors = collectPageErrors(page);
   const { email } = await signUp(page);
-  await page.goto(`${BASE_URL}/control.html`);
+  await page.goto(`${BASE_URL}/control`);
   const google = page.getByRole('region', { name: 'Google sign-in' });
   await expect(google).toContainText('Not connected');
 
@@ -134,8 +134,8 @@ test('an email account can connect Google in Settings and keep its password', as
   const accountPopup = await signInPopup;
   await accountPopup.waitForLoadState();
   await accountPopup.getByText(`google-${email}`).click();
-  await expect(page).toHaveURL(/\/index\.html$/);
-  await page.goto(`${BASE_URL}/control.html`);
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto(`${BASE_URL}/control`);
   await expect(page.locator('.account-email')).toHaveText(email);
   expect(errors).toEqual([]);
 });

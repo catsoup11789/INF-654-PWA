@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('delete confirmation is an accessible dialog that cancels safely and returns focus', async ({ page }) => {
-  await page.goto('/history.html');
+  await page.goto('/history');
   await expect(page.locator('.history-entry')).toHaveCount(5);
   const trigger = page.locator('#delete-history');
   await trigger.click();
@@ -33,7 +33,7 @@ test('delete confirmation is an accessible dialog that cancels safely and return
 });
 
 test('edit form marks required fields and associates errors', async ({ page }) => {
-  await page.goto('/history.html');
+  await page.goto('/history');
   await page.locator('#edit-history').click();
   await expect(page.getByLabel('Question (required)')).toBeFocused();
   await page.locator('#edit-answer').fill('   ');
@@ -54,7 +54,7 @@ test('edit form marks required fields and associates errors', async ({ page }) =
 });
 
 test('failed actions show a retryable error that recovers', async ({ page }) => {
-  await page.goto('/control.html');
+  await page.goto('/control');
   await expect(page.locator('.history-count')).toHaveText('5 entries');
   await page.evaluate(() => {
     const original = window.VoidHistory.clear;
@@ -74,7 +74,7 @@ test('failed actions show a retryable error that recovers', async ({ page }) => 
 });
 
 test('reduce motion setting is applied to the document and can be turned off', async ({ page }) => {
-  await page.goto('/control.html');
+  await page.goto('/control');
   await expect(page.locator('html')).toHaveAttribute('data-reduce-motion', '');
   await page.locator('label.setting-switch[aria-label="Reduce motion"]').click();
   await expect(page.locator('html')).not.toHaveAttribute('data-reduce-motion', '');

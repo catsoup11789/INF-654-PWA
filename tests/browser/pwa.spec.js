@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
 
 test.describe('install prompt', () => {
   test('appears on Ask only after the first saved decision and respects Not now', async ({ page }) => {
-    await page.goto('/index.html');
+    await page.goto('/');
     await offerInstall(page, 'dismissed');
     const banner = page.getByRole('region', { name: 'Install app' });
     await expect(banner).toBeHidden();
@@ -55,7 +55,7 @@ test.describe('service worker', () => {
   });
 
   test('waits for the user before switching to a new version', async ({ page }) => {
-    await page.goto('/index.html');
+    await page.goto('/');
     // A new script URL stands in for a deploy; later page loads register that same URL, as a real deploy would.
     await page.addInitScript(() => {
       if (!sessionStorage.getItem('next-version')) return;

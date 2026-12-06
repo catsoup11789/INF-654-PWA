@@ -1,4 +1,11 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+
+// macOS 27 protects ~/Library/Application Support/Firefox, so Playwright's Firefox can't start
+// ("Could not find profile folder"). Point its app-data dir at a temp folder instead.
+const firefoxAppData = mkdtempSync(join(tmpdir(), 'pw-firefox-'));
 
 export default defineConfig({
   testDir: './tests/browser',
@@ -11,7 +18,13 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    {
+      name: 'firefox',
+      use: {
+        ...devices['Desktop Firefox'],
+        launchOptions: { env: { ...process.env, MOZ_APP_DATA: firefoxAppData } },
+      },
+    },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
     { name: 'mobile-chromium', use: { ...devices['Pixel 7'] } },
   ],

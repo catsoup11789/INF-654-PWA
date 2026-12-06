@@ -1,13 +1,12 @@
-const CACHE_NAME = 'the-void-cache-v24';
+const CACHE_NAME = 'the-void-cache-v25';
 const READINESS_MARKER = '__void_offline_readiness__';
 const CORE_ASSETS = [
   './',
-  './index.html',
-  './history.html',
-  './about.html',
-  './control.html',
-  './offline.html',
-  './signin.html',
+  './history',
+  './about',
+  './control',
+  './offline',
+  './signin',
   './assets/css/tokens.css',
   './assets/css/controls.css',
   './assets/css/home.css',
@@ -196,7 +195,7 @@ self.addEventListener('fetch', (event) => {
       } catch {
         await notifyConnectionState(event.clientId, false);
         if (event.request.mode === 'navigate') {
-          const offlinePage = await cache.match('./offline.html');
+          const offlinePage = await cache.match('./offline');
           if (offlinePage) {
             return offlinePage;
           }
