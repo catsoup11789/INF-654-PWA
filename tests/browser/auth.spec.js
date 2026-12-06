@@ -133,3 +133,67 @@ test('an email account can connect Google in Settings and keep its password', as
   await expect(page.locator('.account-email')).toHaveText(email);
   expect(errors).toEqual([]);
 });
+
+// Firebase alone takes 10+ seconds to notice a closed Google window; the app must recover sooner.
+const RECOVERY_TIMEOUT = 6000;
+const closeGoogleWindow = async (page, button) => {
+  const popupPromise = page.waitForEvent('popup');
+  await button.click();
+  const popup = await popupPromise;
+  await popup.waitForLoadState();
+  await popup.close();
+  // Headless browsers don't move focus between windows, so report the return to the app.
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+};
+const finishGoogleWindow = async (page, button, email) => {
+  const popupPromise = page.waitForEvent('popup');
+  await button.click();
+  const popup = await popupPromise;
+  await popup.waitForLoadState();
+  const googleEmail = popup.getByLabel('Email');
+  await expect(async () => {
+    await popup.getByRole('button', { name: /add new account/i }).click({ timeout: 2000 });
+    await expect(googleEmail).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await googleEmail.fill(email);
+  await popup.getByRole('button', { name: /sign in with google/i }).click();
+};
+
+test('closing the Google window on the sign-in page lets the visitor try again', async ({ page }) => {
+  const errors = collectPageErrors(page);
+  await page.goto(`${BASE_URL}/signin?firebase-emulator=1&mode=create`);
+  const googleButton = page.getByRole('button', { name: 'Continue with Google' });
+  await closeGoogleWindow(page, googleButton);
+
+  const feedback = page.locator('#auth-feedback');
+  await expect(feedback).toContainText('Google sign-in was closed before it finished', { timeout: RECOVERY_TIMEOUT });
+  await expect(googleButton).toBeEnabled();
+  await expect(googleButton).not.toHaveAttribute('aria-busy');
+  await expect(page.getByRole('button', { name: 'Create account', exact: true })).toBeEnabled();
+
+  await finishGoogleWindow(page, feedback.getByRole('button', { name: 'Try again' }), `google-${newEmail()}`);
+  await expect(page).toHaveURL(/\/$/);
+  expect(errors).toEqual([]);
+});
+
+test('closing the Google window in Settings lets the account try connecting again', async ({ page }) => {
+  const errors = collectPageErrors(page);
+  const { email } = await signUp(page);
+  await page.goto(`${BASE_URL}/control`);
+  const google = page.getByRole('region', { name: 'Google sign-in' });
+  const connectButton = google.getByRole('button', { name: 'Connect Google' });
+  await closeGoogleWindow(page, connectButton);
+
+  const feedback = page.locator('.account-feedback');
+  await expect(feedback).toContainText('The Google window was closed before it finished', { timeout: RECOVERY_TIMEOUT });
+  await expect(connectButton).toBeEnabled();
+  await expect(google).toContainText('Not connected');
+
+  await finishGoogleWindow(page, feedback.getByRole('button', { name: 'Try again' }), `google-${email}`);
+  await expect(google).toContainText('Connected');
+  await expect(feedback).toContainText('Google connected');
+  // The first window's late cancellation must not replace the success message.
+  await page.waitForTimeout(10000);
+  await expect(feedback).toContainText('Google connected');
+  expect(errors).toEqual([]);
+});

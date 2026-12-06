@@ -1,5 +1,5 @@
 (async () => {
-const OFFLINE_CACHE_NAME = 'the-void-cache-v25';
+const OFFLINE_CACHE_NAME = 'the-void-cache-v26';
 const OFFLINE_READINESS_MARKER = '__void_offline_readiness__';
 const statusPills = [...document.querySelectorAll('[data-app-status]')];
 
@@ -547,6 +547,28 @@ const checkStoredOwner = () => {
 };
 window.addEventListener('pageshow', (event) => { if (event.persisted) checkStoredOwner(); });
 window.addEventListener('storage', (event) => { if (event.key === 'void-auth-uid') checkStoredOwner(); });
+
+// Firebase can take 10+ seconds to notice a closed Google window (and may never notice in some
+// browsers), so coming back to the app without a result is treated as cancelling it.
+const GOOGLE_ABANDON_DELAY = 3000;
+const watchGoogleWindow = (operation, onAbandon) => {
+  let timer = null;
+  const stop = () => {
+    clearTimeout(timer);
+    window.removeEventListener('focus', check);
+    document.removeEventListener('visibilitychange', check);
+  };
+  function check() {
+    if (document.visibilityState !== 'visible' || timer) return;
+    timer = setTimeout(() => {
+      stop();
+      onAbandon();
+    }, GOOGLE_ABANDON_DELAY);
+  }
+  window.addEventListener('focus', check);
+  document.addEventListener('visibilitychange', check);
+  operation.then(stop, stop);
+};
 
 showSyncStatus(window.VoidHistory.status);
 storageButtons.forEach((button) => { button.disabled = false; });
@@ -2106,6 +2128,7 @@ if (controlPage) {
     'auth/network-request-failed': 'Couldn\'t reach Google. Check your connection and try again.',
   };
   let linkingGoogle = false;
+  let linkAttempt = 0;
   const showGoogle = (user) => {
     const providers = user?.providers || [];
     const linked = providers.includes('google.com');
@@ -2124,30 +2147,46 @@ if (controlPage) {
         : 'Connect your Google account when you\'re back online.';
     }
   };
+  const releaseGoogleButton = () => {
+    linkingGoogle = false;
+    googleButton.removeAttribute('aria-busy');
+    googleButton.textContent = 'Connect Google';
+    showGoogle(window.VoidHistory.user);
+  };
   const linkGoogle = async () => {
+    const attempt = ++linkAttempt;
     linkingGoogle = true;
     googleButton.setAttribute('aria-busy', 'true');
     googleButton.textContent = 'Opening Google…';
     showGoogle(window.VoidHistory.user);
     VoidFeedback.clear(accountFeedback);
+    const operation = window.VoidHistory.linkGoogle();
+    watchGoogleWindow(operation, () => {
+      if (attempt !== linkAttempt) return;
+      linkAttempt += 1;
+      releaseGoogleButton();
+      VoidFeedback.show(accountFeedback, linkErrors['auth/popup-closed-by-user'], {
+        type: 'error',
+        action: { label: 'Try again', onClick: () => void linkGoogle() },
+      });
+    });
     try {
-      const user = await window.VoidHistory.linkGoogle();
-      linkingGoogle = false;
+      const user = await operation;
+      // A Google window finished after being treated as closed still connects the account.
+      if (attempt === linkAttempt) releaseGoogleButton();
       showGoogle(user);
       VoidFeedback.show(accountFeedback, 'Google connected. You can now sign in with Google or your password.', { type: 'success' });
       googleStatus.focus();
     } catch (error) {
+      // Errors from a window already treated as closed, or replaced by a retry, are stale.
+      if (attempt !== linkAttempt) return;
       console.error('Connecting Google failed:', error);
-      linkingGoogle = false;
-      showGoogle(window.VoidHistory.user);
+      releaseGoogleButton();
       const message = linkErrors[error.code] || `Google wasn't connected: ${error.message}`;
       VoidFeedback.show(accountFeedback, message, {
         type: 'error',
         action: error.code === 'auth/provider-already-linked' ? undefined : { label: 'Try again', onClick: () => void linkGoogle() },
       });
-    } finally {
-      googleButton.removeAttribute('aria-busy');
-      googleButton.textContent = 'Connect Google';
     }
   };
   googleStatus.tabIndex = -1;
@@ -2308,6 +2347,8 @@ if (authPage) {
     [passwordInput, authPage.querySelector('#auth-password-error')],
   ]);
   let busy = false;
+  let authAttempt = 0;
+  let abandonGoogle = null;
   let online = connectionState === 'Online';
 
   const proceed = () => window.location.replace(nextPage);
@@ -2383,16 +2424,39 @@ if (authPage) {
     for (const button of actionButtons) button.disabled = busy || blocked;
   };
 
-  const runAuthAction = async (button, busyLabel, action, retry) => {
+  const runAuthAction = async (button, busyLabel, action, retry, { googleWindow = false } = {}) => {
     const label = button.textContent;
+    const attempt = ++authAttempt;
     busy = true;
     updateAvailability();
     button.setAttribute('aria-busy', 'true');
     button.textContent = busyLabel;
     VoidFeedback.show(authFeedback, busyLabel, { type: 'info' });
+    const release = () => {
+      busy = false;
+      button.removeAttribute('aria-busy');
+      button.textContent = label;
+      updateAvailability();
+    };
+    const operation = action();
+    if (googleWindow) {
+      abandonGoogle = () => {
+        if (attempt !== authAttempt) return;
+        authAttempt += 1;
+        release();
+        VoidFeedback.show(authFeedback, authMessages['auth/popup-closed-by-user'], {
+          type: 'error',
+          action: { label: 'Try again', onClick: retry },
+        });
+      };
+      watchGoogleWindow(operation, abandonGoogle);
+    }
     try {
-      return await action();
+      // A Google window finished after being treated as closed still signs in.
+      return await operation;
     } catch (error) {
+      // Errors from a window already treated as closed, or replaced by a retry, are stale.
+      if (attempt !== authAttempt) return null;
       console.error('Authentication failed:', error);
       const message = authMessages[error.code] || `Something went wrong: ${error.message}`;
       const field = fieldForError[error.code];
@@ -2406,10 +2470,7 @@ if (authPage) {
       });
       return null;
     } finally {
-      busy = false;
-      button.removeAttribute('aria-busy');
-      button.textContent = label;
-      updateAvailability();
+      if (attempt === authAttempt) release();
     }
   };
 
@@ -2448,13 +2509,15 @@ if (authPage) {
 
   const signInWithGoogle = async () => {
     clearAuthErrors();
-    const result = await runAuthAction(googleButton, 'Opening Google…', () => window.VoidHistory.signInWithGoogle(), () => void signInWithGoogle());
+    const result = await runAuthAction(googleButton, 'Opening Google…', () => window.VoidHistory.signInWithGoogle(), () => void signInWithGoogle(), { googleWindow: true });
     if (result === 'signed-in') {
       VoidFeedback.show(authFeedback, 'Signed in with Google. Opening the void…', { type: 'success' });
       proceed();
     }
   };
   googleButton.addEventListener('click', () => void signInWithGoogle());
+  // Going Back from Google's redirect page restores this page mid-action; release it right away.
+  window.addEventListener('pageshow', (event) => { if (event.persisted) abandonGoogle?.(); });
 
   const resetPassword = async () => {
     if (!validate({ needsPassword: false, newPassword: false })) return;
