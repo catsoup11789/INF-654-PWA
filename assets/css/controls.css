@@ -604,7 +604,7 @@ html[data-reduce-motion] *,
 html[data-reduce-motion] *::before,
 html[data-reduce-motion] *::after {
   scroll-behavior: auto !important;
-  transition-duration: 0.01ms !important;
+  transition: none !important;
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
 }
@@ -752,7 +752,7 @@ html[data-auth] .page-frame {
   *::before,
   *::after {
     scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
