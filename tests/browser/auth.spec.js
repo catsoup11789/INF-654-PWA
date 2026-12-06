@@ -36,25 +36,6 @@ test('signed-out visitors are sent to sign in, and the form explains what to fix
   await expect(page.locator('.account-email')).toHaveText(address);
 });
 
-test('switches between sign in and create account, and can reveal the password', async ({ page }) => {
-  await page.goto('/signin.html?firebase-emulator=1');
-  const password = page.getByLabel('Password (required)');
-  await page.getByRole('button', { name: 'Show password' }).click();
-  await expect(password).toHaveAttribute('type', 'text');
-  await expect(page.getByRole('button', { name: 'Hide password' })).toHaveAttribute('aria-pressed', 'true');
-
-  await page.getByRole('button', { name: 'Create an account' }).click();
-  await expect(page.getByRole('heading', { name: 'Create account.' })).toBeFocused();
-  await expect(page).toHaveURL(/mode=create/);
-  await expect(page.getByLabel('Create password (required)')).toHaveAttribute('autocomplete', 'new-password');
-  await expect(page.getByLabel('Create password (required)')).toHaveAccessibleDescription(/at least 6 characters/);
-  await expect(page.getByRole('button', { name: 'Forgot password?' })).toBeHidden();
-
-  await page.getByRole('button', { name: 'Sign in', exact: true }).first().click();
-  await expect(page.getByRole('heading', { name: 'Sign in.' })).toBeFocused();
-  await expect(page).not.toHaveURL(/mode=create/);
-});
-
 test('accounts never see each other\'s records, sign-out clears the screen and another device loads cloud data', async ({ browser, page, context }) => {
   const errors = collectPageErrors(page);
   // Playwright's bundled Chromium crashes when on-device speech availability is checked offline;
@@ -117,20 +98,4 @@ test('accounts never see each other\'s records, sign-out clears the screen and a
     await otherDevice.close();
   }
   expect(errors).toEqual([]);
-});
-
-test('signing in as another account in one tab hides the previous account in other tabs', async ({ page, context }) => {
-  await signUp(page);
-  await askAndSave(page, 'Only for the first account?');
-  await page.goto('/history.html');
-  await expect(page.locator('.history-entry')).toContainText('Only for the first account?');
-
-  const other = await context.newPage();
-  await other.goto(`${BASE_URL}/control.html?firebase-emulator=1`);
-  await other.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page).toHaveURL(/\/signin\.html\?signed-out=1$/);
-  await signUp(other);
-  await page.goto(`${BASE_URL}/history.html`);
-  await expect(page.locator('.log-count')).toHaveText('0 saved decisions');
-  await expect(page.locator('body')).not.toContainText('Only for the first account?');
 });

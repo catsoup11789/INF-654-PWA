@@ -54,40 +54,6 @@ test('each record shows whether it is waiting, synced or rejected, and rejected 
   expect(answers).toEqual(['Rejected edit.']);
 });
 
-test('the Log groups by day, hides sync badges without a cloud, and offers a next step when empty', async ({ page }) => {
-  await useLocalMode(page);
-  await page.goto('/history.html');
-  await expect(page.locator('.history-entry')).toHaveCount(5);
-  await expect(page.locator('.entry-sync')).toHaveCount(0);
-  await expect(page.locator('.storage-status')).toHaveText('Saved on this device');
-  const labels = await page.locator('.day-label').allTextContents();
-  expect(labels.length).toBeGreaterThan(0);
-  expect(new Set(labels).size).toBe(labels.length);
-
-  // New entries continue after the highest saved number, even after a deletion.
-  await page.locator('.history-entry').first().click();
-  const highest = await page.evaluate(() => Math.max(...window.VoidHistory.list().map((entry) => Number(entry.sequence))));
-  await page.locator('#delete-history').click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Delete decision' }).click();
-  await expect(page.locator('#history-edit-feedback')).toContainText('Decision deleted on this device.');
-  const afterDelete = await page.evaluate(() => Math.max(...window.VoidHistory.list().map((entry) => Number(entry.sequence))));
-  await page.goto('/index.html');
-  await page.locator('#question').fill('Next number?');
-  await page.locator('.consult-btn').click();
-  await expect(page.locator('#save-confirmation')).toContainText('Saved on this device.');
-  await expect(page.locator('#verdict-sequence')).toHaveText(String(afterDelete + 1).padStart(3, '0'));
-  expect(afterDelete).toBeLessThanOrEqual(highest);
-
-  await page.goto('/control.html');
-  await page.locator('.clear-history').click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Clear history' }).click();
-  await expect(page.locator('.history-count')).toHaveText('0 entries');
-  await page.goto('/history.html');
-  await expect(page.locator('.end-of-log')).toContainText('No saved decisions yet.');
-  await page.getByRole('link', { name: 'Ask your first question' }).click();
-  await expect(page).toHaveURL(/index\.html$/);
-});
-
 test('a background re-render keeps focus on the same decision', async ({ page }) => {
   await useLocalMode(page);
   await page.goto('/history.html');

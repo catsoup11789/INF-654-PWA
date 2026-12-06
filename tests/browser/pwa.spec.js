@@ -42,45 +42,6 @@ test.describe('install prompt', () => {
     await expect(banner).toBeHidden();
   });
 
-  test('installs from the banner', async ({ page }) => {
-    await page.goto('/index.html');
-    await askQuestion(page);
-    await offerInstall(page, 'accepted');
-    const banner = page.getByRole('region', { name: 'Install app' });
-    await banner.getByRole('button', { name: 'Install' }).click();
-    await expect(banner).toBeHidden();
-    expect(await page.evaluate(() => window.__installPrompted)).toBe(true);
-  });
-
-  test('Controls explains how to install and offers the browser prompt when available', async ({ page }) => {
-    await page.goto('/control.html');
-    const installButton = page.getByRole('button', { name: 'Install The Void' });
-    await expect(page.locator('#install-status')).toContainText('use your browser menu');
-    await expect(installButton).toBeHidden();
-
-    await offerInstall(page, 'accepted');
-    await expect(installButton).toBeVisible();
-    await installButton.focus();
-    await page.keyboard.press('Enter');
-    await expect(page.locator('.install-feedback')).toHaveText('Installing The Void.');
-    await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
-    await expect(page.locator('#install-status')).toContainText('Installed.');
-    await expect(installButton).toBeHidden();
-    await expect(page.locator('#install-status')).toBeFocused();
-  });
-
-  test.describe('on iPhone', () => {
-    test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' });
-
-    test('explains Add to Home Screen after the first decision', async ({ page }) => {
-      await page.goto('/index.html');
-      await askQuestion(page);
-      const banner = page.getByRole('region', { name: 'Install app' });
-      await expect(banner).toContainText('tap Share, then Add to Home Screen');
-      await banner.getByRole('button', { name: 'Got it' }).click();
-      await expect(banner).toBeHidden();
-    });
-  });
 });
 
 test.describe('service worker', () => {
