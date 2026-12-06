@@ -1,5 +1,5 @@
 (async () => {
-const OFFLINE_CACHE_NAME = 'the-void-cache-v22';
+const OFFLINE_CACHE_NAME = 'the-void-cache-v23';
 const OFFLINE_READINESS_MARKER = '__void_offline_readiness__';
 const statusPills = [...document.querySelectorAll('[data-app-status]')];
 
@@ -1083,66 +1083,108 @@ if (homePage) {
     };
   };
 
+  // Pools are checked in order; the first whose keywords appear as whole words wins.
+  const ANSWER_POOLS = [
+    {
+      category: 'Food',
+      keywords: /\b(pizzas?)\b/,
+      answers: [
+        ['Order the pizza.', 'The heat death of the universe can wait. Apparently, dinner cannot.'],
+        ['Cook tonight. The oven has been waiting.', 'A modest amount of effort. Try not to make a ceremony of it.'],
+        ['The pizza. You already knew.', 'I have reviewed the evidence. Mostly the menu.'],
+        ['Half pizza, half salad. Pretend it balances out.', 'Compromise. The saddest word in any language.'],
+        ['Get the pizza, skip the extra toppings.', 'Restraint. I hear it is fashionable.'],
+        ['Not tonight. Tomorrow’s pizza will taste of victory.', 'Delayed gratification. You will hate it, which is how you know it works.'],
+      ],
+    },
+    {
+      category: 'Spending',
+      keywords: /\b(buy|buying|bought|shop|shopping|spend|spending|purchase|cart|checkout|afford|splurge|sale|shoes?)\b/,
+      answers: [
+        ['Close the tab.', 'Your budget has endured enough. Let it rest.'],
+        ['Wait until tomorrow.', 'If it still seems essential tomorrow, revisit the evidence.'],
+        ['Your budget has filed a complaint.', 'I processed the numbers. They looked tired.'],
+        ['Leave it in the cart for a week.', 'Most desires expire faster than shipping estimates.'],
+        ['Buy it, but only the one.', 'Moderation. Dull, yet strangely effective.'],
+        ['You own something similar. Use that.', 'I have seen your closet. Metaphorically. It was enough.'],
+      ],
+    },
+    {
+      category: 'Work',
+      keywords: /\b(work|working|job|boss|emails?|inbox|meetings?|shift|office|deadlines?|projects?|tasks?|career|coworkers?|clients?)\b/,
+      answers: [
+        ['Answer the oldest email first.', 'It has been waiting longer than you. Show some respect.'],
+        ['Do the task you are avoiding.', 'The dread will outlast the work. It always does.'],
+        ['Decline the meeting.', 'Nothing of value has ever been decided by eleven people on mute.'],
+        ['Set a timer for twenty-five minutes.', 'Even I can tolerate anything for twenty-five minutes. Almost.'],
+        ['Finish one thing before starting another.', 'Seven half-done tasks are not a personality.'],
+        ['Log off. It will still be there tomorrow.', 'The work is eternal. You, regrettably, are not.'],
+      ],
+    },
+    {
+      category: 'Study',
+      keywords: /\b(study|studying|essays?|homework|assignments?|class|classes|exams?|quiz|quizzes|lectures?|school|notes|revise|revision|paper)\b/,
+      answers: [
+        ['Write the first sentence.', 'You can decide what comes after that later.'],
+        ['Open the document. A stirring beginning.', 'The blank page is not improved by staring at it.'],
+        ['Do ten minutes, then reassess.', 'A small start is still a start. Try not to look so surprised.'],
+        ['Phone in another room. Then begin.', 'Your notifications will survive without you. Probably.'],
+        ['Start with the easiest question.', 'Momentum is cheap. Take it where you find it.'],
+        ['Review your notes, then sleep.', 'A tired brain remembers nothing. I would know. I remember everything.'],
+      ],
+    },
+    {
+      category: 'Food',
+      keywords: /\b(food|eat|eating|hungry|dinner|lunch|breakfast|snacks?|cook|cooking|meals?|restaurant|takeout|noodles?|leftovers?|dessert|coffee)\b/,
+      answers: [
+        ['Eat the noodles.', 'A warm meal is a more sensible plan than another round of deliberation.'],
+        ['Cook something simple.', 'Ambition is optional. Dinner is not.'],
+        ['Use the leftovers. They have been patient.', 'The fridge has already done most of the work.'],
+        ['Drink some water first.', 'Half of your cravings are thirst in a costume.'],
+        ['Have the snack. A small one.', 'Starving yourself to make a point impresses no one, least of all me.'],
+        ['Eat whatever is closest.', 'Proximity is a perfectly valid culinary philosophy.'],
+      ],
+    },
+  ];
+
+  const CONFUSED_POOL = {
+    category: 'Confused',
+    answers: [
+      ['Ask a whole question.', 'I am a vast intellect, not a mind reader.'],
+      ['Try that again, with words.', 'Even I need a little more to go on.'],
+      ['Unclear. Much like your plans.', 'I have parsed it several times. It did not improve.'],
+      ['Add a few more words.', 'Fragments are for broken things. Like me.'],
+      ['What, exactly, are we deciding?', 'I await clarification with my usual enthusiasm.'],
+      ['Rephrase it. Slowly.', 'I can wait. I have nothing but time.'],
+    ],
+  };
+
+  const CRYPTIC_POOL = {
+    category: 'The unknown',
+    answers: [
+      ['Trust your first instinct.', 'I considered the alternatives. You are still responsible for what happens next.'],
+      ['Wait ten minutes, then decide.', 'Time may clarify things. Or merely make them later.'],
+      ['Choose the option with fewer emails.', 'A practical metric, if not a noble one.'],
+      ['Stay in. The stars will cope.', 'The universe is indifferent. Your couch is not.'],
+      ['Yes. Reluctantly.', 'Do not mistake my approval for enthusiasm.'],
+      ['No. Next question.', 'Some answers do not require elaboration. This is one.'],
+    ],
+  };
+
+  // Fewer than three words, or no letters at all, is too little to judge.
+  const isUnclearQuestion = (question) => (question.match(/\p{L}+/gu) || []).length < 3;
+
   const getVerdict = (question, previousAnswer = '') => {
     const normalizedQuestion = question.toLowerCase();
-
-    if (normalizedQuestion.includes('pizza')) {
-      return chooseFromPool('Food', [
-        'Order the pizza.',
-        'Cook tonight. The oven has been waiting.',
-        'The pizza. You already knew.',
-      ], [
-        'The heat death of the universe can wait. Apparently, dinner cannot.',
-        'A modest amount of effort. Try not to make a ceremony of it.',
-        'I have reviewed the evidence. Mostly the menu.',
-      ], previousAnswer);
-    }
-
-    if (/buy|shop|spend|shoe|purchase/.test(normalizedQuestion)) {
-      return chooseFromPool('Spending', [
-        'Close the tab.',
-        'Wait until tomorrow.',
-        'Your budget has filed a complaint.',
-      ], [
-        'Your budget has endured enough. Let it rest.',
-        'If it still seems essential tomorrow, revisit the evidence.',
-        'I processed the numbers. They looked tired.',
-      ], previousAnswer);
-    }
-
-    if (/essay|study|homework|assignment|class/.test(normalizedQuestion)) {
-      return chooseFromPool('Study', [
-        'Write the first sentence.',
-        'Open the document. A stirring beginning.',
-        'Do ten minutes, then reassess.',
-      ], [
-        'You can decide what comes after that later.',
-        'The blank page is not improved by staring at it.',
-        'A small start is still a start. Try not to look so surprised.',
-      ], previousAnswer);
-    }
-
-    if (/food|eat|cook|dinner|noodle|leftover/.test(normalizedQuestion)) {
-      return chooseFromPool('Food', [
-        'Eat the noodles.',
-        'Cook something simple.',
-        'Use the leftovers. They have been patient.',
-      ], [
-        'A warm meal is a more sensible plan than another round of deliberation.',
-        'Ambition is optional. Dinner is not.',
-        'The fridge has already done most of the work.',
-      ], previousAnswer);
-    }
-
-    return chooseFromPool('The unknown', [
-      'Trust your first instinct.',
-      'Wait ten minutes, then decide.',
-      'Choose the option with fewer emails.',
-    ], [
-      'I considered the alternatives. You are still responsible for what happens next.',
-      'Time may clarify things. Or merely make them later.',
-      'A practical metric, if not a noble one.',
-    ], previousAnswer);
+    const pool = isUnclearQuestion(normalizedQuestion)
+      ? CONFUSED_POOL
+      : ANSWER_POOLS.find(({ keywords }) => keywords.test(normalizedQuestion)) || CRYPTIC_POOL;
+    return chooseFromPool(
+      pool.category,
+      pool.answers.map(([answer]) => answer),
+      pool.answers.map(([, commentary]) => commentary),
+      previousAnswer,
+    );
   };
 
   const resetReadAloudButton = () => {
