@@ -1,6 +1,7 @@
-const CACHE_NAME = 'the-void-cache-v17';
+const CACHE_NAME = 'the-void-cache-v18';
 const READINESS_MARKER = '__void_offline_readiness__';
 const CORE_ASSETS = [
+  './',
   './index.html',
   './history.html',
   './about.html',
@@ -116,11 +117,16 @@ self.addEventListener('install', (event) => {
     await cache.put(readinessMarkerUrl, new Response(JSON.stringify(readiness), {
       headers: { 'Content-Type': 'application/json' },
     }));
-    await self.skipWaiting();
+    // A new version waits until the user chooses to reload (or every tab closes),
+    // so an open page never mixes files from two versions.
   })());
 });
 
 self.addEventListener('message', (event) => {
+  if (event.data?.type === 'VOID_SKIP_WAITING') {
+    self.skipWaiting();
+    return;
+  }
   if (event.data?.type !== 'VOID_RETRY_OFFLINE_SETUP') {
     return;
   }
@@ -176,8 +182,8 @@ self.addEventListener('fetch', (event) => {
   }
 
   const requestUrl = new URL(event.request.url);
-  // Cloud API responses must never be served from the app-shell cache.
-  if (requestUrl.origin !== self.location.origin) {
+  // Cloud API and Firebase auth responses (/__/) must never be served from or stored in the app-shell cache.
+  if (requestUrl.origin !== self.location.origin || requestUrl.pathname.startsWith('/__/')) {
     return;
   }
   if (requestUrl.searchParams.has('__void_connectivity_probe')) {
@@ -190,7 +196,9 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       // Pages read their query parameters in the browser, so cached HTML matches any query string.
-      const cachedResponse = await caches.match(event.request, { ignoreSearch: event.request.mode === 'navigate' });
+      // Only this version's cache is read, so a waiting update can't leak newer files into an open page.
+      const cache = await caches.open(CACHE_NAME);
+      const cachedResponse = await cache.match(event.request, { ignoreSearch: event.request.mode === 'navigate' });
       if (cachedResponse) {
         return cachedResponse;
       }
@@ -200,22 +208,20 @@ self.addEventListener('fetch', (event) => {
         if (networkResponse.type === 'basic') {
           await notifyConnectionState(event.clientId, true);
           if (networkResponse.ok) {
-            caches.open(CACHE_NAME)
-              .then((cache) => cache.put(event.request, networkResponse.clone()))
-              .catch(() => undefined);
+            cache.put(event.request, networkResponse.clone()).catch(() => undefined);
           }
         }
         return networkResponse;
       } catch {
         await notifyConnectionState(event.clientId, false);
         if (event.request.mode === 'navigate') {
-          const offlinePage = await caches.match('./offline.html');
+          const offlinePage = await cache.match('./offline.html');
           if (offlinePage) {
             return offlinePage;
           }
         }
 
-        const cachedFallback = await caches.match(event.request);
+        const cachedFallback = await cache.match(event.request);
         if (cachedFallback) {
           return cachedFallback;
         }

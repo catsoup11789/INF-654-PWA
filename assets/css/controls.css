@@ -342,7 +342,8 @@ input {
   display: block;
 }
 
-.sync-notice {
+.sync-notice,
+.app-notice {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
@@ -358,8 +359,19 @@ input {
   font-size: 13px;
 }
 
-.sync-notice[hidden] {
+.sync-notice[hidden],
+.app-notice[hidden] {
   display: none;
+}
+
+.app-notice p {
+  margin: 0;
+}
+
+.app-notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .sync-notice.has-error {
@@ -367,6 +379,7 @@ input {
 }
 
 .sync-notice button,
+.app-notice button,
 .history-crud-actions button,
 .feedback-action,
 .modal-dialog-actions button {
@@ -553,6 +566,7 @@ input {
 
 .feedback-action:focus-visible,
 .sync-notice button:focus-visible,
+.app-notice button:focus-visible,
 .history-crud-actions button:focus-visible,
 .modal-dialog-actions button:focus-visible {
   outline: 2px solid var(--accent);

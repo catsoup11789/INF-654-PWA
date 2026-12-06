@@ -154,7 +154,8 @@
 
 .memory-section { grid-area: memory; }
 
-.account-section[hidden] {
+.account-section[hidden],
+.install-app[hidden] {
   display: none;
 }
 

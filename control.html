@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#020307" />
+    <meta name="theme-color" content="#0b0e12" />
     <meta name="description" content="The Void control panel with Marvin settings and permissions audit." />
     <title>The Void | Control Panel</title>
     <link rel="manifest" href="manifest.json" />
@@ -216,6 +216,15 @@
               <button class="motion-enable account-sign-out" type="button">Sign out</button>
               <p class="control-copy">Signing out hides your decisions on this device until you sign in again. They stay safe in your account.</p>
               <p class="memory-feedback account-feedback"></p>
+            </div>
+          </section>
+
+          <section class="control-section install-section" aria-labelledby="install-section-title">
+            <h2 class="control-section-label" id="install-section-title">06 / Install</h2>
+            <div class="control-panel memory-panel install-panel">
+              <p class="control-copy" id="install-status">Checking whether this browser can install the app.</p>
+              <button class="motion-enable install-app" type="button" aria-describedby="install-status" hidden>Install The Void</button>
+              <p class="memory-feedback install-feedback"></p>
             </div>
           </section>
         </div>

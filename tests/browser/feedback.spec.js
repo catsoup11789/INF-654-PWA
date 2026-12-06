@@ -66,11 +66,11 @@ test('failed actions show a retryable error that recovers', async ({ page }) => 
   });
   await page.locator('.clear-history').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Clear history' }).click();
-  await expect(page.locator('.memory-feedback:not(.account-feedback)')).toContainText('History could not be cleared: Simulated failure.');
+  await expect(page.locator('.memory-feedback:not(.account-feedback):not(.install-feedback)')).toContainText('History could not be cleared: Simulated failure.');
   await expect(page.getByRole('alert').filter({ hasText: 'Simulated failure' })).toHaveCount(1);
-  await page.locator('.memory-feedback:not(.account-feedback)').getByRole('button', { name: 'Try again' }).click();
+  await page.locator('.memory-feedback:not(.account-feedback):not(.install-feedback)').getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator('.history-count')).toHaveText('0 entries');
-  await expect(page.locator('.memory-feedback:not(.account-feedback)')).toContainText('History cleared');
+  await expect(page.locator('.memory-feedback:not(.account-feedback):not(.install-feedback)')).toContainText('History cleared');
 });
 
 test('reduce motion setting is applied to the document and can be turned off', async ({ page }) => {

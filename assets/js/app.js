@@ -1,5 +1,5 @@
 (async () => {
-const OFFLINE_CACHE_NAME = 'the-void-cache-v17';
+const OFFLINE_CACHE_NAME = 'the-void-cache-v18';
 const OFFLINE_READINESS_MARKER = '__void_offline_readiness__';
 const statusPills = [...document.querySelectorAll('[data-app-status]')];
 
@@ -232,6 +232,184 @@ const verifyOfflineReadiness = async (registration) => {
   }
 };
 
+// App notices (update, install) reuse the sync notice banner style at the top of the page.
+const createAppNotice = (label) => {
+  const notice = document.createElement('section');
+  notice.className = 'app-notice';
+  notice.setAttribute('aria-label', label);
+  notice.hidden = true;
+  const message = document.createElement('p');
+  const actions = document.createElement('div');
+  actions.className = 'app-notice-actions';
+  notice.append(message, actions);
+  document.querySelector('main')?.prepend(notice);
+
+  const hide = () => {
+    // Focus would be lost with the banner, so it moves to the page heading.
+    const hadFocus = notice.contains(document.activeElement);
+    notice.hidden = true;
+    if (hadFocus) {
+      const heading = document.querySelector('main h1');
+      heading?.setAttribute('tabindex', '-1');
+      heading?.focus();
+    }
+  };
+  const show = (text, buttons) => {
+    message.textContent = text;
+    actions.replaceChildren(...buttons.map(({ label: buttonLabel, onClick }) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = buttonLabel;
+      button.addEventListener('click', () => onClick(button));
+      return button;
+    }));
+    if (notice.hidden) {
+      notice.hidden = false;
+      VoidFeedback.announce(text);
+    }
+  };
+  return { show, hide, get visible() { return !notice.hidden; } };
+};
+
+const updateNotice = createAppNotice('App update');
+const showUpdateNotice = (registration) => {
+  updateNotice.show('A new version of The Void is ready. Reload to update, or it will update next time you open the app.', [
+    {
+      label: 'Reload',
+      onClick: (button) => {
+        button.disabled = true;
+        button.textContent = 'Updating…';
+        if (registration.waiting) {
+          registration.waiting.postMessage({ type: 'VOID_SKIP_WAITING' });
+        } else {
+          window.location.reload();
+        }
+      },
+    },
+    { label: 'Later', onClick: updateNotice.hide },
+  ]);
+};
+
+const watchForUpdates = (registration) => {
+  // The first install has nothing to replace, so only later versions are offered.
+  if (!navigator.serviceWorker.controller) return;
+  if (registration.waiting) showUpdateNotice(registration);
+  registration.addEventListener('updatefound', () => {
+    const worker = registration.installing;
+    worker?.addEventListener('statechange', () => {
+      if (worker.state === 'installed' && navigator.serviceWorker.controller) showUpdateNotice(registration);
+    });
+  });
+  // An installed app can stay open for days, so check again whenever it returns to view.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') registration.update().catch(() => undefined);
+  });
+};
+
+// Every open tab reloads once the new version takes over, so none keeps running old files.
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+  let reloadingForUpdate = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloadingForUpdate) return;
+    reloadingForUpdate = true;
+    window.location.reload();
+  });
+}
+
+const INSTALL_DISMISSED_KEY = 'void-install-dismissed';
+const FIRST_DECISION_KEY = 'void-first-decision-saved';
+const readFlag = (key) => {
+  try {
+    return localStorage.getItem(key) === 'true';
+  } catch {
+    return false;
+  }
+};
+const writeFlag = (key) => {
+  try {
+    localStorage.setItem(key, 'true');
+  } catch {
+    // Without storage the install banner may simply appear again next visit.
+  }
+};
+
+let deferredInstallPrompt = null;
+let installedThisSession = false;
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+// 'installed', 'prompt' (the browser can install now), 'ios' (Add to Home Screen) or 'manual'.
+const installMode = () => {
+  if (installedThisSession || isStandalone()) return 'installed';
+  if (deferredInstallPrompt) return 'prompt';
+  if (isAppleMobile) return 'ios';
+  return 'manual';
+};
+const announceInstallChange = () => window.dispatchEvent(new Event('voidinstallchange'));
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  announceInstallChange();
+});
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  installedThisSession = true;
+  announceInstallChange();
+});
+// Resolves to 'accepted', 'dismissed' or 'unavailable'. A browser prompt can only be used once.
+const promptInstall = async () => {
+  const installPrompt = deferredInstallPrompt;
+  if (!installPrompt) return 'unavailable';
+  deferredInstallPrompt = null;
+  try {
+    await installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    return outcome;
+  } catch {
+    return 'unavailable';
+  } finally {
+    announceInstallChange();
+  }
+};
+
+// Ask offers installation once a first decision is saved, and never again after "Not now".
+if (document.querySelector('.void-home')) {
+  const installNotice = createAppNotice('Install app');
+  const dismissInstall = () => {
+    writeFlag(INSTALL_DISMISSED_KEY);
+    installNotice.hide();
+    VoidFeedback.announce('Install dismissed. You can install later from Controls.');
+  };
+  const updateInstallNotice = () => {
+    const mode = installMode();
+    if (!readFlag(FIRST_DECISION_KEY) || readFlag(INSTALL_DISMISSED_KEY) || (mode !== 'prompt' && mode !== 'ios')) {
+      if (installNotice.visible) installNotice.hide();
+      return;
+    }
+    if (mode === 'ios') {
+      installNotice.show('Install The Void: in Safari, tap Share, then Add to Home Screen. It opens like an app and works offline.', [
+        { label: 'Got it', onClick: dismissInstall },
+      ]);
+      return;
+    }
+    installNotice.show('Install The Void for quicker access. It opens like an app and works offline.', [
+      {
+        label: 'Install',
+        onClick: async () => {
+          const outcome = await promptInstall();
+          if (outcome === 'accepted') {
+            installNotice.hide();
+            VoidFeedback.announce('Installing The Void.');
+          } else {
+            dismissInstall();
+          }
+        },
+      },
+      { label: 'Not now', onClick: dismissInstall },
+    ]);
+  };
+  window.addEventListener('voidinstallchange', updateInstallNotice);
+  updateInstallNotice();
+}
+
 const initializeOfflineReadiness = async () => {
   if (!('serviceWorker' in navigator) || !('caches' in window)) {
     setOfflineReadiness('Offline setup incomplete.');
@@ -240,6 +418,7 @@ const initializeOfflineReadiness = async () => {
 
   try {
     const registration = await navigator.serviceWorker.register('./sw.js');
+    watchForUpdates(registration);
     const activeRegistration = await Promise.race([
       navigator.serviceWorker.ready,
       new Promise((resolve) => window.setTimeout(() => resolve(null), 10000)),
@@ -1035,6 +1214,11 @@ if (homePage) {
     verdictCommentary.textContent = verdict.commentary;
     answerTimestamp.textContent = formatAnswerTimestamp(createdAt);
     showSaveStatus(savedResult.saved, savedResult.record);
+    if (savedResult.saved && !readFlag(FIRST_DECISION_KEY)) {
+      writeFlag(FIRST_DECISION_KEY);
+      // Waits for the save confirmation to be announced before offering installation.
+      window.setTimeout(announceInstallChange, 2000);
+    }
     VoidFeedback.clear(dictationFeedback);
     VoidFeedback.clear(voiceFeedback);
     homePage.classList.add('is-revealed');
@@ -1757,6 +1941,42 @@ if (controlPage) {
     });
     if (confirmed) await clearHistory();
   });
+
+  const installStatus = controlPage.querySelector('#install-status');
+  const installButton = controlPage.querySelector('.install-app');
+  const installFeedback = controlPage.querySelector('.install-feedback');
+  const INSTALL_COPY = {
+    installed: 'Installed. Open The Void from your home screen or app list; it works offline.',
+    prompt: 'Install The Void for quicker access. It opens like an app and works offline.',
+    ios: 'On iPhone or iPad, tap Share in Safari, then Add to Home Screen.',
+    manual: 'To install, use your browser menu (Install app or Add to Home screen). Some browsers can’t install apps.',
+  };
+  const updateInstallRow = () => {
+    const mode = installMode();
+    setText(installStatus, INSTALL_COPY[mode]);
+    // Hiding the focused button would lose focus, so it moves to the status text instead.
+    if (mode !== 'prompt' && document.activeElement === installButton) {
+      installStatus.setAttribute('tabindex', '-1');
+      installStatus.focus();
+    }
+    installButton.hidden = mode !== 'prompt';
+  };
+  installButton.addEventListener('click', async () => {
+    // aria-busy rather than disabled, which would drop keyboard focus.
+    if (installButton.getAttribute('aria-busy') === 'true') return;
+    installButton.setAttribute('aria-busy', 'true');
+    const outcome = await promptInstall();
+    installButton.removeAttribute('aria-busy');
+    if (outcome === 'accepted') {
+      VoidFeedback.show(installFeedback, 'Installing The Void.', { type: 'success' });
+    } else if (outcome === 'dismissed') {
+      VoidFeedback.show(installFeedback, 'Install cancelled. You can install later from your browser menu.', { type: 'info' });
+    } else {
+      VoidFeedback.show(installFeedback, 'Install isn’t available right now. Try your browser menu instead.', { type: 'error' });
+    }
+  });
+  window.addEventListener('voidinstallchange', updateInstallRow);
+  updateInstallRow();
 
   const accountSection = controlPage.querySelector('.account-section');
   const accountEmail = controlPage.querySelector('.account-email');
