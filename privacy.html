@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1c1c1e" />
+    <meta name="description" content="The Void privacy policy." />
+    <title>The Void | Privacy Policy</title>
+    <link rel="icon" type="image/png" href="assets/icons/the-void-icon-192.png" />
+    <link rel="stylesheet" href="assets/css/tokens.css" />
+    <link rel="stylesheet" href="assets/css/controls.css" />
+    <link rel="stylesheet" href="assets/css/about.css" />
+    <script src="assets/js/theme.js"></script>
+  </head>
+  <body class="void-about">
+    <div class="page-frame">
+      <header class="topbar">
+        <a href="./" class="wordmark" aria-label="The Void home">
+          <span class="wordmark-the" aria-hidden="true">The</span>
+          <span class="wordmark-word" aria-hidden="true">V<span class="wordmark-eye"></span>ID</span>
+        </a>
+      </header>
+
+      <main class="main-content about-main">
+        <section class="page-intro" aria-labelledby="privacy-title">
+          <p class="eyebrow">Effective December 6, 2026</p>
+          <h1 class="page-title" id="privacy-title">Privacy Policy</h1>
+        </section>
+
+        <section class="card">
+          <p>This policy explains what The Void ("the app") collects, how it is used, and your choices. The Void is a student project for INF 654.</p>
+
+          <h2 class="section-title">Information we collect</h2>
+          <ul>
+            <li><strong>Account information.</strong> When you create an account or sign in with email and password or with Google, Firebase Authentication receives your email address and a unique user ID. If you sign in with Google, Google also shares your basic profile (name and profile picture) with the app. The app only displays your email (or name) in Settings.</li>
+            <li><strong>Decision history.</strong> The questions you ask, the answers and commentary you receive, the answer category, and timestamps. These are stored in Cloud Firestore under your user ID.</li>
+            <li><strong>On-device data.</strong> Your history is also kept in your browser's IndexedDB so the app works offline. Your settings (theme, sound, vibration, shake-to-decide) and your user ID are kept in local storage.</li>
+          </ul>
+
+          <h2 class="section-title">What we don't collect</h2>
+          <ul>
+            <li>No analytics, advertising, or tracking tools.</li>
+            <li>Voice dictation and read aloud use your browser's built-in speech features. The app receives only the resulting text, not your audio. Your browser or operating system may process speech under its own privacy policy.</li>
+            <li>Shake-to-decide uses motion sensor data only on your device. It is not stored or sent anywhere.</li>
+          </ul>
+
+          <h2 class="section-title">How we use your information</h2>
+          <p>Only to sign you in, save your decision history, and sync it across your devices. We do not sell, rent, or share your information, and we do not use it for advertising.</p>
+
+          <h2 class="section-title">Google user data</h2>
+          <p>The app requests only the standard Google sign-in scopes (email, profile, and openid). Google user data is used only to authenticate you and identify your account. It is not shared with third parties, used for advertising, or used to train AI models. The app's use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+          <h2 class="section-title">Service providers</h2>
+          <p>The app uses Google Firebase (Authentication and Cloud Firestore) to store accounts and history. See <a href="https://firebase.google.com/support/privacy">Firebase privacy and security</a> and the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
+
+          <h2 class="section-title">Security</h2>
+          <p>Data is sent over HTTPS. Firestore Security Rules allow each signed-in user to read and write only their own history.</p>
+
+          <h2 class="section-title">Retention and deletion</h2>
+          <p>Your data is kept until you delete it or ask us to. Deleting a decision or clearing history in Settings removes it from the app on all your devices. A deletion record stays in your account so deleted items don't come back from other devices. To permanently delete your account and all stored data, including deletion records, contact us using the link below. Clearing your browser data removes the on-device copy.</p>
+
+          <h2 class="section-title">Children</h2>
+          <p>The app is not directed to children under 13, and we do not knowingly collect their information.</p>
+
+          <h2 class="section-title">Changes</h2>
+          <p>If this policy changes, we will update this page and its effective date.</p>
+
+          <h2 class="section-title">Contact</h2>
+          <p>Questions or deletion requests: <a href="https://github.com/catsoup11789/INF-654-PWA/issues">open an issue on GitHub</a>.</p>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>
