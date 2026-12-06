@@ -14,6 +14,21 @@ A moody decision-making PWA. Ask a question, get an answer, and keep a private h
 - **Themes** — Dark (default), Light, or Match system
 - **Accessible and responsive** — WCAG 2.2 AA, from 320px phones to desktop
 
+## Screenshots
+
+Desktop (1440px wide) and mobile (Pixel 7) views of each screen. Images are in [`screenshots/`](screenshots/).
+
+| Screen | Desktop | Mobile |
+| --- | --- | --- |
+| Ask | <img src="screenshots/desktop-ask.png" alt="Ask screen on desktop" width="480"> | <img src="screenshots/mobile-ask.png" alt="Ask screen on mobile" width="200"> |
+| Answer | <img src="screenshots/desktop-answer.png" alt="Answer screen on desktop" width="480"> | <img src="screenshots/mobile-answer.png" alt="Answer screen on mobile" width="200"> |
+| History | <img src="screenshots/desktop-history.png" alt="History screen on desktop" width="480"> | <img src="screenshots/mobile-history.png" alt="History screen on mobile" width="200"> |
+| Control Panel | <img src="screenshots/desktop-control-panel.png" alt="Control Panel on desktop" width="480"> | <img src="screenshots/mobile-control-panel.png" alt="Control Panel on mobile" width="200"> |
+| About | <img src="screenshots/desktop-about.png" alt="About screen on desktop" width="480"> | <img src="screenshots/mobile-about.png" alt="About screen on mobile" width="200"> |
+| Sign in | <img src="screenshots/desktop-sign-in.png" alt="Sign-in screen on desktop" width="480"> | <img src="screenshots/mobile-sign-in.png" alt="Sign-in screen on mobile" width="200"> |
+| Create account | <img src="screenshots/desktop-create-account.png" alt="Create account screen on desktop" width="480"> | <img src="screenshots/mobile-create-account.png" alt="Create account screen on mobile" width="200"> |
+| Offline | <img src="screenshots/desktop-offline.png" alt="Offline page on desktop" width="480"> | <img src="screenshots/mobile-offline.png" alt="Offline page on mobile" width="200"> |
+
 ## Setup
 
 Requires Node.js 22+ and Java 21+ (Java only for the Firebase emulators).
