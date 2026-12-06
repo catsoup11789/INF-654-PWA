@@ -19,7 +19,15 @@
   --shadow-sm: 4px 4px 0 var(--shadow-color);
   --shadow-md: 6px 6px 0 var(--shadow-color);
   --shadow-lg: 12px 12px 0 var(--shadow-color);
+  --shadow-lift: 8px 8px 0 var(--shadow-color);
   --press-offset: 6px;
+
+  /* Hover lifts toward the light and grows the shadow by the same amount. Reduce motion sets it to none. */
+  --hover-lift: translate(-2px, -2px);
+  --press-nudge: translate(2px, 2px);
+  --motion-fast: 120ms;
+  --motion-reveal: 280ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   --font-display: "Archivo Black", "Arial Black", sans-serif;
   --font-body: "Space Grotesk", system-ui, sans-serif;

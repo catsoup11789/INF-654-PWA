@@ -104,6 +104,14 @@
 .mic-btn[aria-pressed="true"] .home-mic-circle {
   background: var(--accent);
   color: var(--on-action);
+  animation: home-mic-listen 1.2s ease-in-out infinite;
+}
+
+/* Listening ring while dictation is active; the pressed colour and status text also show it. */
+@keyframes home-mic-listen {
+  50% {
+    box-shadow: var(--shadow-sm), 0 0 0 6px var(--accent);
+  }
 }
 
 .mic-btn:disabled {
@@ -158,6 +166,7 @@
 
 .void-home.is-revealed .revealed-state {
   display: grid;
+  animation: void-rise var(--motion-reveal) var(--ease-out);
 }
 
 .home-submitted {
@@ -196,6 +205,7 @@
   min-height: 48px;
   background: var(--surface);
   box-shadow: var(--shadow-sm);
+  --lift-shadow: var(--shadow-md);
 }
 
 .verdict-duration {
@@ -242,5 +252,12 @@
 @media (max-width: 620px) {
   .verdict-read-aloud {
     width: auto;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .mic-btn:hover:not(:disabled):not(:active) .home-mic-circle {
+    box-shadow: var(--shadow-md);
+    transform: var(--hover-lift);
   }
 }

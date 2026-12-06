@@ -107,6 +107,7 @@
   min-height: 48px;
   box-shadow: var(--shadow-sm);
   text-align: center;
+  --lift-shadow: var(--shadow-md);
 }
 
 .motion-enable .icon {
@@ -229,6 +230,7 @@
   color: var(--on-action);
   font-size: 18px;
   line-height: 1;
+  transition: background-color var(--motion-fast) var(--ease-out);
 }
 
 .setting-switch input:checked + .switch-visual::before {
@@ -262,6 +264,7 @@
 
 .clear-history {
   box-shadow: var(--shadow-sm);
+  --lift-shadow: var(--shadow-md);
 }
 
 .clear-history-action {
@@ -300,6 +303,11 @@
   border: var(--border-thin) solid var(--line);
   background: var(--bg);
   cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
+}
+
+.theme-option:active {
+  transform: var(--press-nudge);
 }
 
 .theme-option input {
@@ -351,6 +359,7 @@
 
 .theme-option input:checked ~ .theme-option-check::after {
   content: "✓";
+  animation: void-pop var(--motion-fast) var(--ease-out);
 }
 
 .theme-option:has(input:focus-visible) {
@@ -397,5 +406,11 @@
     font-weight: 500;
     letter-spacing: 0;
     text-transform: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .theme-option:hover {
+    background: var(--surface);
   }
 }

@@ -243,10 +243,16 @@ a {
   line-height: 16px;
   text-decoration: none;
   text-transform: uppercase;
+  transition: background-color var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out);
 }
 
 .nav-pill:hover {
   background: var(--surface);
+}
+
+.nav-pill:active,
+.mobile-tab:active {
+  transform: var(--press-nudge);
 }
 
 .nav-pill[aria-current="page"],
@@ -357,12 +363,14 @@ a {
   text-align: left;
   text-decoration: none;
   text-transform: uppercase;
-  transition: transform 80ms ease-out, box-shadow 80ms ease-out;
+  transition: transform 80ms ease-out, box-shadow 80ms ease-out, background-color var(--motion-fast) var(--ease-out);
+  --lift-shadow: var(--shadow-md);
 }
 
 .btn {
   min-height: 56px;
   box-shadow: var(--shadow-md);
+  --lift-shadow: var(--shadow-lift);
 }
 
 .btn-block {
@@ -521,8 +529,16 @@ a {
   color: var(--ink);
 }
 
+.modal-dialog[open] {
+  animation: void-rise var(--motion-reveal) var(--ease-out);
+}
+
 .modal-dialog::backdrop {
   background: var(--backdrop);
+}
+
+.modal-dialog[open]::backdrop {
+  animation: void-fade var(--motion-reveal) var(--ease-out);
 }
 
 .modal-dialog-title {
@@ -558,7 +574,32 @@ a {
   mask: url("../images/control-trash-desktop.svg") center / contain no-repeat;
 }
 
+/* Shared entrance animations. Reduce motion shortens them to an instant change. */
+@keyframes void-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes void-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes void-pop {
+  from {
+    transform: scale(0.4);
+  }
+}
+
 /* Settings > Reduce motion, and the system preference. */
+html[data-reduce-motion] {
+  --hover-lift: none;
+  --press-nudge: none;
+}
+
 html[data-reduce-motion] *,
 html[data-reduce-motion] *::before,
 html[data-reduce-motion] *::after {
@@ -689,7 +730,24 @@ html[data-auth] .page-frame {
   }
 }
 
+/* Hover lift for mouse and trackpad only; touch screens keep the pressed state. */
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled):not([aria-disabled="true"]):not(:active),
+  .feedback-action:hover:not(:active),
+  .sync-notice button:hover:not(:disabled):not(:active),
+  .app-notice button:hover:not(:disabled):not(:active),
+  .modal-dialog-actions button:hover:not(:active) {
+    box-shadow: var(--lift-shadow);
+    transform: var(--hover-lift);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --hover-lift: none;
+    --press-nudge: none;
+  }
+
   *,
   *::before,
   *::after {

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'the-void-cache-v20';
+const CACHE_NAME = 'the-void-cache-v21';
 const READINESS_MARKER = '__void_offline_readiness__';
 const CORE_ASSETS = [
   './',

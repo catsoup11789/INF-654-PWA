@@ -76,10 +76,16 @@
   color: var(--ink);
   cursor: pointer;
   text-align: left;
+  transition: transform var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out);
 }
 
 .history-entry:hover {
   border-color: var(--accent);
+}
+
+.history-entry:active {
+  box-shadow: none;
+  transform: var(--press-nudge);
 }
 
 .history-entry.is-selected {
@@ -215,6 +221,7 @@
   justify-content: flex-start;
   min-height: 48px;
   box-shadow: var(--shadow-sm);
+  --lift-shadow: var(--shadow-md);
 }
 
 .read-duration {
@@ -239,6 +246,7 @@
 .history-crud-actions .btn {
   min-height: 44px;
   box-shadow: var(--shadow-sm);
+  --lift-shadow: var(--shadow-md);
 }
 
 .history-editor {
@@ -348,5 +356,12 @@
     font-weight: 500;
     letter-spacing: 0;
     text-transform: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .history-entry:hover:not(.is-selected):not(:active) {
+    box-shadow: var(--shadow-sm);
+    transform: var(--hover-lift);
   }
 }
