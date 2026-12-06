@@ -4,7 +4,7 @@ A moody decision-making PWA. Ask a question, get an answer, and keep a private h
 
 ## Features
 
-- **Accounts** — email/password or Google sign-in with Firebase Authentication
+- **Accounts** — email/password or Google sign-in with Firebase Authentication; email accounts can connect Google in Settings
 - **Private cloud history** — saved in Firestore; Security Rules let each user access only their own records
 - **Offline CRUD** — create, edit, and delete decisions offline in IndexedDB; changes sync when you reconnect, without duplicates
 - **Sync status** — each decision shows *Waiting to sync*, *Not synced*, or *Synced*

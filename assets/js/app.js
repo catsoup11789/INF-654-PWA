@@ -1,5 +1,5 @@
 (async () => {
-const OFFLINE_CACHE_NAME = 'the-void-cache-v21';
+const OFFLINE_CACHE_NAME = 'the-void-cache-v22';
 const OFFLINE_READINESS_MARKER = '__void_offline_readiness__';
 const statusPills = [...document.querySelectorAll('[data-app-status]')];
 
@@ -2040,6 +2040,71 @@ if (controlPage) {
   if (signedInUser) {
     accountEmail.textContent = signedInUser.email || signedInUser.displayName || 'your account';
   }
+
+  const googleSection = controlPage.querySelector('.account-google');
+  const googleStatus = controlPage.querySelector('#account-google-status');
+  const googleCopy = controlPage.querySelector('#account-google-copy');
+  const googleButton = controlPage.querySelector('.account-link-google');
+  const linkErrors = {
+    'auth/credential-already-in-use': 'That Google account is already used by another account. Choose a different Google account.',
+    'auth/email-already-in-use': 'That Google account\'s email belongs to another account. Choose a different Google account.',
+    'auth/provider-already-linked': 'Google is already connected to this account.',
+    'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this site, then try again.',
+    'auth/popup-closed-by-user': 'The Google window was closed before it finished. Try again when you\'re ready.',
+    'auth/cancelled-popup-request': 'The Google window was closed before it finished. Try again when you\'re ready.',
+    'auth/operation-not-allowed': 'Google sign-in isn\'t turned on for this app yet.',
+    'auth/unauthorized-domain': 'Google sign-in isn\'t allowed on this web address yet.',
+    'auth/network-request-failed': 'Couldn\'t reach Google. Check your connection and try again.',
+  };
+  let linkingGoogle = false;
+  const showGoogle = (user) => {
+    const providers = user?.providers || [];
+    const linked = providers.includes('google.com');
+    const online = navigator.onLine && connectionState !== 'Offline';
+    googleSection.hidden = !user;
+    googleStatus.textContent = linked ? 'Connected' : 'Not connected';
+    googleButton.hidden = linked;
+    googleButton.disabled = linkingGoogle || !online;
+    if (linked) {
+      googleCopy.textContent = providers.includes('password')
+        ? 'You can sign in with Google or your password.'
+        : 'You sign in with Google.';
+    } else {
+      googleCopy.textContent = online
+        ? 'Connect your Google account to sign in with Google or your password.'
+        : 'Connect your Google account when you\'re back online.';
+    }
+  };
+  const linkGoogle = async () => {
+    linkingGoogle = true;
+    googleButton.setAttribute('aria-busy', 'true');
+    googleButton.textContent = 'Opening Google…';
+    showGoogle(window.VoidHistory.user);
+    VoidFeedback.clear(accountFeedback);
+    try {
+      const user = await window.VoidHistory.linkGoogle();
+      linkingGoogle = false;
+      showGoogle(user);
+      VoidFeedback.show(accountFeedback, 'Google connected. You can now sign in with Google or your password.', { type: 'success' });
+      googleStatus.focus();
+    } catch (error) {
+      console.error('Connecting Google failed:', error);
+      linkingGoogle = false;
+      showGoogle(window.VoidHistory.user);
+      const message = linkErrors[error.code] || `Google wasn't connected: ${error.message}`;
+      VoidFeedback.show(accountFeedback, message, {
+        type: 'error',
+        action: error.code === 'auth/provider-already-linked' ? undefined : { label: 'Try again', onClick: () => void linkGoogle() },
+      });
+    } finally {
+      googleButton.removeAttribute('aria-busy');
+      googleButton.textContent = 'Connect Google';
+    }
+  };
+  googleStatus.tabIndex = -1;
+  googleButton.addEventListener('click', () => void linkGoogle());
+  window.addEventListener('voidconnectionchange', () => showGoogle(window.VoidHistory.user));
+  showGoogle(signedInUser);
 
   const signOut = async () => {
     signOutButton.disabled = true;

@@ -99,3 +99,43 @@ test('accounts never see each other\'s records, sign-out clears the screen and a
   }
   expect(errors).toEqual([]);
 });
+
+test('an email account can connect Google in Settings and keep its password', async ({ page }) => {
+  const errors = collectPageErrors(page);
+  const { email } = await signUp(page);
+  await page.goto(`${BASE_URL}/control.html`);
+  const google = page.getByRole('region', { name: 'Google sign-in' });
+  await expect(google).toContainText('Not connected');
+
+  const popupPromise = page.waitForEvent('popup');
+  await google.getByRole('button', { name: 'Connect Google' }).click();
+  const popup = await popupPromise;
+  await popup.waitForLoadState();
+  const googleEmail = popup.getByLabel('Email');
+  await expect(async () => {
+    await popup.getByRole('button', { name: /add new account/i }).click({ timeout: 2000 });
+    await expect(googleEmail).toBeVisible({ timeout: 2000 });
+  }).toPass();
+  await googleEmail.fill(`google-${email}`);
+  await popup.getByRole('button', { name: /sign in with google/i }).click();
+
+  await expect(google).toContainText('Connected');
+  await expect(google).toContainText('You can sign in with Google or your password.');
+  await expect(google.getByRole('button', { name: 'Connect Google' })).toBeHidden();
+  await expect(page.locator('.account-feedback')).toContainText('Google connected');
+
+  await signOut(page);
+  await signIn(page, { email });
+
+  // Google now opens the same account.
+  await signOut(page);
+  const signInPopup = page.waitForEvent('popup');
+  await page.getByRole('button', { name: 'Continue with Google' }).click();
+  const accountPopup = await signInPopup;
+  await accountPopup.waitForLoadState();
+  await accountPopup.getByText(`google-${email}`).click();
+  await expect(page).toHaveURL(/\/index\.html$/);
+  await page.goto(`${BASE_URL}/control.html`);
+  await expect(page.locator('.account-email')).toHaveText(email);
+  expect(errors).toEqual([]);
+});

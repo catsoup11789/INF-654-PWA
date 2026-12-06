@@ -2,7 +2,7 @@ import { initializeApp } from 'firebase/app';
 import {
   getAuth, setPersistence, indexedDBLocalPersistence, onAuthStateChanged, connectAuthEmulator,
   signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail,
-  GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signOut,
+  GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, linkWithPopup, signOut,
 } from 'firebase/auth';
 import { HistoryStore } from './history-store.js';
 import { historySeeds } from './history-seeds.js';
@@ -24,7 +24,7 @@ const configured = emulator || ['apiKey', 'projectId', 'appId'].every((key) => c
 let auth = null;
 if (configured) {
   const app = initializeApp(emulator ? {
-    apiKey: 'demo-key', projectId: 'demo-the-void', appId: 'demo-app',
+    apiKey: 'demo-key', authDomain: 'demo-the-void.firebaseapp.com', projectId: 'demo-the-void', appId: 'demo-app',
   } : config);
   auth = getAuth(app);
   if (emulator) connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
@@ -165,6 +165,7 @@ const discardLegacyHistory = () => {
 
 const publicUser = (user) => (user ? {
   uid: user.uid, email: user.email || '', displayName: user.displayName || '',
+  providers: user.providerData.map((profile) => profile.providerId),
 } : null);
 
 let userChange = Promise.resolve();
@@ -337,6 +338,13 @@ window.VoidHistory = {
     }
     await changeUser(auth.currentUser);
     return 'signed-in';
+  },
+  // Adds Google to the signed-in account; the existing password keeps working.
+  async linkGoogle() {
+    const auth = requireAuth();
+    if (!auth.currentUser) throw new Error('Sign in before connecting Google.');
+    await linkWithPopup(auth.currentUser, googleProvider());
+    return publicUser(auth.currentUser);
   },
   async completeRedirect() {
     if (!auth) return null;
